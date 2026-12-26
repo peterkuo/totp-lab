@@ -55,3 +55,11 @@ node tools/preview.mjs
 ## 已知限制與下一步
 - Beta 試作版僅完整翻譯 `en`、`zh-TW`、`zh-CN`，其餘 15 語系 TOTP 專用語句回退英文。
 - 待 GH 發布員統一建倉、推送、啟用 Pages、投遞 `directory-queue` 並驗收線上版。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T18:53:46.327Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/totp-lab（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/totp-lab/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs totp-lab --sync --queue` 投遞至 `webApps` 待合批收錄。
