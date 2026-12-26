@@ -1,0 +1,20 @@
+{
+  "en": "Offline TOTP Lab",
+  "zh-TW": "離線 2FA 驗證碼測試器",
+  "zh-CN": "离线 2FA 验证码测试器",
+  "ja": "オフライン2FA認証コード",
+  "ko": "오프라인 2FA 코드 생성기",
+  "es": "Código 2FA TOTP sin conexión",
+  "pt": "Código 2FA TOTP offline",
+  "fr": "Code 2FA TOTP hors ligne",
+  "de": "Offline-2FA-TOTP-Tester",
+  "it": "Tester 2FA TOTP offline",
+  "ru": "Офлайн 2FA TOTP-коды",
+  "tr": "Çevrimdışı 2FA TOTP",
+  "ar": "رموز 2FA TOTP بدون إنترنت",
+  "hi": "ऑफ़लाइन 2FA TOTP कोड",
+  "bn": "অফলাইন 2FA TOTP কোড",
+  "id": "Tes Kode 2FA TOTP Offline",
+  "vi": "Mã 2FA TOTP ngoại tuyến",
+  "th": "รหัส 2FA TOTP ออฟไลน์"
+}

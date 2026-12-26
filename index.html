@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Offline RFC 6238 TOTP 2FA code generator and tester powered by Web Crypto. Zero uploads, zero storage by default, QR code export for phone verification.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Offline TOTP Lab">
+  <meta property="og:description" content="Offline RFC 6238 TOTP 2FA code generator and tester powered by Web Crypto. Zero uploads, burn-after-reading.">
+  <title>Offline TOTP Lab</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./totp.js"></script>
+  <script defer src="./qr.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="app-header">
+      <div class="title-block">
+        <strong id="appTitle" dir="auto">Offline TOTP Lab</strong>
+        <span class="meta-line" dir="ltr">
+          <small id="version"></small>
+          <span class="author-text">by TaiOne</span>
+        </span>
+      </div>
+      <div class="header-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card otp-card" aria-label="Active verification code">
+      <div class="otp-meta">
+        <span id="labelDisplay" class="otp-label" data-text="emptyLabel">No secret loaded</span>
+        <span id="specBadge" class="spec-badge" dir="ltr">SHA-1 · 6d · 30s</span>
+      </div>
+
+      <div class="otp-hero" dir="ltr">
+        <div class="code-stack">
+          <output id="codeDisplay" class="otp-code is-empty" aria-live="polite" aria-atomic="true">--- ---</output>
+          <div class="next-line">
+            <span data-text="nextCodeLabel">Next</span>
+            <code id="nextCode" class="next-code">--- ---</code>
+          </div>
+        </div>
+        <div id="countdownWrap" class="countdown-ring" aria-live="off">
+          <svg viewBox="0 0 64 64" width="68" height="68" aria-hidden="true">
+            <circle class="ring-track" cx="32" cy="32" r="26"></circle>
+            <circle id="countdownArc" class="ring-arc" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
+          </svg>
+          <span id="secondsLeft" class="ring-text">--s</span>
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <button id="copyCode" type="button" class="btn btn-primary" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span data-text="copyCode">Copy code</span>
+        </button>
+        <button id="toggleQr" type="button" class="btn btn-secondary" aria-expanded="false" aria-controls="qrPanel" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path>
+          </svg>
+          <span data-text="showQr">QR Code</span>
+        </button>
+        <button id="burnBtn" type="button" class="btn btn-danger" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"></path>
+            <path d="M8 6V4h8v2"></path>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+          </svg>
+          <span data-text="burnClear">Burn</span>
+        </button>
+      </div>
+
+      <p class="privacy-strip">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+        </svg>
+        <span data-text="privacyBadge">Local Web Crypto only · Not stored by default · Burn after use</span>
+      </p>
+    </section>
+
+    <section id="qrPanel" class="card qr-panel" aria-label="otpauth QR Code" hidden>
+      <div class="qr-head">
+        <div>
+          <h2 class="section-title" data-text="qrTitle">Scan to cross-check</h2>
+          <p class="muted" data-text="qrHint">Open your phone authenticator app and scan this otpauth:// code to compare digits.</p>
+        </div>
+      </div>
+      <div class="qr-stage">
+        <div id="qrCanvasWrap" class="qr-canvas" role="img" aria-label="otpauth QR code"></div>
+      </div>
+      <code id="qrSecretPreview" class="secret-preview" dir="ltr"></code>
+      <div class="qr-actions">
+        <button id="copySecretBtn" type="button" class="btn btn-secondary" data-text="copySecret">Copy secret</button>
+        <button id="copyUriBtn" type="button" class="btn btn-secondary" data-text="copyUri">Copy otpauth URI</button>
+      </div>
+    </section>
+
+    <section class="card input-card" aria-label="Secret input">
+      <div class="field-head">
+        <label for="secretInput" data-text="secretLabel">Base32 Secret or otpauth:// URI</label>
+        <span id="secretKind" class="kind-pill" hidden></span>
+      </div>
+      <div class="secret-row">
+        <input id="secretInput" type="password" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" data-lpignore="true" placeholder="JBSWY3DPEHPK3PXP or otpauth://totp/..." aria-describedby="inputStatus">
+        <button id="toggleSecret" type="button" class="icon-btn eye-btn" aria-label="Show secret" aria-pressed="false">
+          <svg id="eyeOpenIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg id="eyeOffIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+            <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+            <line x1="2" y1="2" x2="22" y2="22"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="input-actions">
+        <button id="generateBtn" type="button" class="btn btn-secondary">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+          <span data-text="generateTest">Generate test secret</span>
+        </button>
+        <button id="pasteBtn" type="button" class="btn btn-secondary">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+          </svg>
+          <span data-text="paste">Paste</span>
+        </button>
+      </div>
+      <p id="inputStatus" class="input-status" role="status" aria-live="polite" data-text="readyHint">Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.</p>
+    </section>
+
+    <details id="paramsPanel" class="card params-card">
+      <summary class="params-trigger">
+        <span data-text="paramsTitle">Parameters &amp; verification</span>
+        <span id="paramsSummary" class="params-summary" dir="ltr">SHA-1 · 6d · 30s</span>
+      </summary>
+      <div class="params-grid">
+        <label class="param-field">
+          <span data-text="algorithmLabel">Algorithm</span>
+          <select id="algSelect">
+            <option value="SHA-1">SHA-1</option>
+            <option value="SHA-256">SHA-256</option>
+            <option value="SHA-512">SHA-512</option>
+          </select>
+        </label>
+        <label class="param-field">
+          <span data-text="digitsLabel">Digits</span>
+          <select id="digitsSelect">
+            <option value="6">6</option>
+            <option value="8">8</option>
+          </select>
+        </label>
+        <label class="param-field">
+          <span data-text="periodLabel">Period (10–300 s)</span>
+          <input id="periodInput" type="number" min="10" max="300" step="1" value="30" inputmode="numeric" dir="ltr">
+        </label>
+        <label class="param-field">
+          <span data-text="offsetLabel">Clock offset</span>
+          <select id="offsetSelect" dir="ltr">
+            <option value="-60">−60s</option>
+            <option value="-30">−30s</option>
+            <option value="0" selected>0s</option>
+            <option value="30">+30s</option>
+            <option value="60">+60s</option>
+          </select>
+        </label>
+        <label class="param-field">
+          <span data-text="issuerLabel">Issuer (for QR)</span>
+          <input id="issuerInput" type="text" autocomplete="off" spellcheck="false" placeholder="OfflineLab">
+        </label>
+        <label class="param-field">
+          <span data-text="accountLabel">Account (for QR)</span>
+          <input id="accountInput" type="text" autocomplete="off" spellcheck="false" placeholder="demo@local">
+        </label>
+      </div>
+      <div class="params-foot">
+        <button id="loadVectorBtn" type="button" class="btn btn-secondary" data-text="loadVector">Load RFC 6238 test vector</button>
+        <p class="muted" data-text="vectorHint">Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.</p>
+      </div>
+    </details>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <div class="dialog-share-row">
+      <button id="shareApp" type="button" class="btn btn-secondary share-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+          <polyline points="16 6 12 2 8 6"></polyline>
+          <line x1="12" y1="2" x2="12" y2="15"></line>
+        </svg>
+        <span data-text="shareApp">Share this tool</span>
+      </button>
+    </div>
+    <p data-text="howToUse"></p>
+    <p data-text="privacyDetail"></p>
+    <p data-text="rfcNote"></p>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="totp-lab.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=totp-lab&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+</body>
+</html>

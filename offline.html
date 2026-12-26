@@ -1,0 +1,4525 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Offline RFC 6238 TOTP 2FA code generator and tester powered by Web Crypto. Zero uploads, zero storage by default, QR code export for phone verification.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Offline TOTP Lab">
+  <meta property="og:description" content="Offline RFC 6238 TOTP 2FA code generator and tester powered by Web Crypto. Zero uploads, burn-after-reading.">
+  <title>Offline TOTP Lab</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #f0eee4;
+  --ink: #2c382f;
+  --soft: #5b665d;
+  --accent: #345747;
+  --accent-hover: #284538;
+  --accent-ink: #ffffff;
+  --warn: #b45309;
+  --danger: #9b2c2c;
+  --danger-bg: #f8ecea;
+  --line: #ddddd2;
+  --ring-track: #e6e4d8;
+  --radius: 14px;
+  --tap-min: 44px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font: 100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+* { box-sizing: border-box }
+:root { --top-gap: 40px }
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px) }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(14px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+
+main {
+  width: min(100%, 40rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.title-block {
+  min-width: 0;
+  flex: 1 1 11rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#appTitle {
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.meta-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.author-text { opacity: 0.9 }
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+button, select, input, #offline {
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  border-radius: 10px;
+  touch-action: manipulation;
+}
+button, #offline {
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button:not(:disabled):active { filter: brightness(0.92) }
+:focus-visible { outline: 3px solid #246454; outline-offset: 2px }
+
+#language {
+  min-width: 7rem;
+  max-width: 9.5rem;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
+}
+
+.otp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 14px;
+}
+.otp-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.otp-label {
+  font-size: 0.92rem;
+  color: var(--soft);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.spec-badge {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--soft);
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.otp-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-block: 4px;
+}
+.code-stack {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.otp-code {
+  display: block;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: clamp(2rem, 10.5vw, 3.6rem);
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+  user-select: all;
+}
+.otp-code.is-empty {
+  color: #9ba39a;
+  font-weight: 500;
+}
+.otp-code.is-expiring { color: var(--warn) }
+
+.next-line {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.next-code {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  background: var(--surface-alt);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.countdown-ring {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.countdown-ring svg {
+  width: 68px;
+  height: 68px;
+  transform: rotate(-90deg);
+}
+.ring-track {
+  fill: none;
+  stroke: var(--ring-track);
+  stroke-width: 5;
+}
+.ring-arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear, stroke 0.2s ease;
+}
+.countdown-ring.is-expiring .ring-arc { stroke: var(--warn) }
+.ring-text {
+  position: absolute;
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.countdown-ring.is-expiring .ring-text { color: var(--warn) }
+
+.card-actions {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.9fr;
+  gap: 8px;
+}
+@media (max-width: 420px) {
+  .card-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .card-actions #copyCode {
+    grid-column: 1 / -1;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.btn svg { flex-shrink: 0 }
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.btn-primary:not(:disabled):hover { background: var(--accent-hover) }
+.btn-secondary {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.btn-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #e8cdca;
+}
+
+.privacy-strip {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--soft);
+  line-height: 1.35;
+}
+.privacy-strip svg { flex-shrink: 0; color: var(--accent) }
+
+.qr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.qr-panel[hidden] { display: none }
+.section-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.muted {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--soft);
+  line-height: 1.45;
+}
+.qr-stage {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.qr-canvas {
+  width: min(220px, 68vw);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.qr-canvas svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  shape-rendering: crispEdges;
+}
+.secret-preview {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  text-align: center;
+  padding: 8px 10px;
+  background: var(--surface-alt);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.qr-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.input-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.field-head label {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.kind-pill {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6efe9;
+  color: var(--accent);
+}
+.kind-pill[hidden] { display: none }
+
+.secret-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.secret-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  font-family: var(--mono);
+  font-size: 0.95rem;
+}
+.eye-btn { flex-shrink: 0; background: var(--surface-alt) }
+.eye-btn svg[hidden] { display: none }
+
+.input-actions {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 8px;
+}
+.input-status {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--soft);
+  min-height: 1.25em;
+  overflow-wrap: anywhere;
+}
+.input-status.is-error { color: var(--danger); font-weight: 500 }
+.input-status.is-ok { color: var(--accent) }
+
+.params-card { padding: 0 }
+.params-trigger {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 16px;
+  min-height: 48px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.params-trigger::-webkit-details-marker { display: none }
+.params-trigger::after {
+  content: "+";
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  color: var(--soft);
+}
+.params-card[open] .params-trigger::after { content: "−" }
+.params-summary {
+  margin-inline-start: auto;
+  margin-inline-end: 8px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.params-grid {
+  padding: 0 16px 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 440px) {
+  .params-grid { grid-template-columns: 1fr }
+}
+.param-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.84rem;
+  color: var(--soft);
+}
+.param-field input, .param-field select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+.params-foot {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+dialog {
+  color: inherit;
+  width: min(92vw, 28rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #262d294d }
+.dialog-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+h2 { margin: 0 }
+h3 { margin-bottom: 0.25rem }
+p { margin-top: 0.25rem }
+.dialog-share-row { margin-bottom: 12px }
+.share-btn { width: 100% }
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  font-size: 0.9rem;
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+footer a, summary { color: var(--accent); cursor: pointer }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+
+#update[hidden] { display: none }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6 }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem }
+
+#versions {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#versions[open] { padding-bottom: 10px }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5 }
+.current-version { font-weight: 600 }
+#pastVersions { list-style: none; padding: 0; margin: 0 }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--soft) }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-alt);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100% }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer }
+#versions [hidden] { display: none }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+#pastVersions a:active { opacity: 0.72 }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 24rem);
+  text-align: center;
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="app-header">
+      <div class="title-block">
+        <strong id="appTitle" dir="auto">Offline TOTP Lab</strong>
+        <span class="meta-line" dir="ltr">
+          <small id="version"></small>
+          <span class="author-text">by TaiOne</span>
+        </span>
+      </div>
+      <div class="header-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card otp-card" aria-label="Active verification code">
+      <div class="otp-meta">
+        <span id="labelDisplay" class="otp-label" data-text="emptyLabel">No secret loaded</span>
+        <span id="specBadge" class="spec-badge" dir="ltr">SHA-1 · 6d · 30s</span>
+      </div>
+
+      <div class="otp-hero" dir="ltr">
+        <div class="code-stack">
+          <output id="codeDisplay" class="otp-code is-empty" aria-live="polite" aria-atomic="true">--- ---</output>
+          <div class="next-line">
+            <span data-text="nextCodeLabel">Next</span>
+            <code id="nextCode" class="next-code">--- ---</code>
+          </div>
+        </div>
+        <div id="countdownWrap" class="countdown-ring" aria-live="off">
+          <svg viewBox="0 0 64 64" width="68" height="68" aria-hidden="true">
+            <circle class="ring-track" cx="32" cy="32" r="26"></circle>
+            <circle id="countdownArc" class="ring-arc" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
+          </svg>
+          <span id="secondsLeft" class="ring-text">--s</span>
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <button id="copyCode" type="button" class="btn btn-primary" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span data-text="copyCode">Copy code</span>
+        </button>
+        <button id="toggleQr" type="button" class="btn btn-secondary" aria-expanded="false" aria-controls="qrPanel" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path>
+          </svg>
+          <span data-text="showQr">QR Code</span>
+        </button>
+        <button id="burnBtn" type="button" class="btn btn-danger" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"></path>
+            <path d="M8 6V4h8v2"></path>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+          </svg>
+          <span data-text="burnClear">Burn</span>
+        </button>
+      </div>
+
+      <p class="privacy-strip">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+        </svg>
+        <span data-text="privacyBadge">Local Web Crypto only · Not stored by default · Burn after use</span>
+      </p>
+    </section>
+
+    <section id="qrPanel" class="card qr-panel" aria-label="otpauth QR Code" hidden>
+      <div class="qr-head">
+        <div>
+          <h2 class="section-title" data-text="qrTitle">Scan to cross-check</h2>
+          <p class="muted" data-text="qrHint">Open your phone authenticator app and scan this otpauth:// code to compare digits.</p>
+        </div>
+      </div>
+      <div class="qr-stage">
+        <div id="qrCanvasWrap" class="qr-canvas" role="img" aria-label="otpauth QR code"></div>
+      </div>
+      <code id="qrSecretPreview" class="secret-preview" dir="ltr"></code>
+      <div class="qr-actions">
+        <button id="copySecretBtn" type="button" class="btn btn-secondary" data-text="copySecret">Copy secret</button>
+        <button id="copyUriBtn" type="button" class="btn btn-secondary" data-text="copyUri">Copy otpauth URI</button>
+      </div>
+    </section>
+
+    <section class="card input-card" aria-label="Secret input">
+      <div class="field-head">
+        <label for="secretInput" data-text="secretLabel">Base32 Secret or otpauth:// URI</label>
+        <span id="secretKind" class="kind-pill" hidden></span>
+      </div>
+      <div class="secret-row">
+        <input id="secretInput" type="password" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" data-lpignore="true" placeholder="JBSWY3DPEHPK3PXP or otpauth://totp/..." aria-describedby="inputStatus">
+        <button id="toggleSecret" type="button" class="icon-btn eye-btn" aria-label="Show secret" aria-pressed="false">
+          <svg id="eyeOpenIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg id="eyeOffIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+            <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+            <line x1="2" y1="2" x2="22" y2="22"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="input-actions">
+        <button id="generateBtn" type="button" class="btn btn-secondary">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+          <span data-text="generateTest">Generate test secret</span>
+        </button>
+        <button id="pasteBtn" type="button" class="btn btn-secondary">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+          </svg>
+          <span data-text="paste">Paste</span>
+        </button>
+      </div>
+      <p id="inputStatus" class="input-status" role="status" aria-live="polite" data-text="readyHint">Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.</p>
+    </section>
+
+    <details id="paramsPanel" class="card params-card">
+      <summary class="params-trigger">
+        <span data-text="paramsTitle">Parameters &amp; verification</span>
+        <span id="paramsSummary" class="params-summary" dir="ltr">SHA-1 · 6d · 30s</span>
+      </summary>
+      <div class="params-grid">
+        <label class="param-field">
+          <span data-text="algorithmLabel">Algorithm</span>
+          <select id="algSelect">
+            <option value="SHA-1">SHA-1</option>
+            <option value="SHA-256">SHA-256</option>
+            <option value="SHA-512">SHA-512</option>
+          </select>
+        </label>
+        <label class="param-field">
+          <span data-text="digitsLabel">Digits</span>
+          <select id="digitsSelect">
+            <option value="6">6</option>
+            <option value="8">8</option>
+          </select>
+        </label>
+        <label class="param-field">
+          <span data-text="periodLabel">Period (10–300 s)</span>
+          <input id="periodInput" type="number" min="10" max="300" step="1" value="30" inputmode="numeric" dir="ltr">
+        </label>
+        <label class="param-field">
+          <span data-text="offsetLabel">Clock offset</span>
+          <select id="offsetSelect" dir="ltr">
+            <option value="-60">−60s</option>
+            <option value="-30">−30s</option>
+            <option value="0" selected>0s</option>
+            <option value="30">+30s</option>
+            <option value="60">+60s</option>
+          </select>
+        </label>
+        <label class="param-field">
+          <span data-text="issuerLabel">Issuer (for QR)</span>
+          <input id="issuerInput" type="text" autocomplete="off" spellcheck="false" placeholder="OfflineLab">
+        </label>
+        <label class="param-field">
+          <span data-text="accountLabel">Account (for QR)</span>
+          <input id="accountInput" type="text" autocomplete="off" spellcheck="false" placeholder="demo@local">
+        </label>
+      </div>
+      <div class="params-foot">
+        <button id="loadVectorBtn" type="button" class="btn btn-secondary" data-text="loadVector">Load RFC 6238 test vector</button>
+        <p class="muted" data-text="vectorHint">Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.</p>
+      </div>
+    </details>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <div class="dialog-share-row">
+      <button id="shareApp" type="button" class="btn btn-secondary share-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+          <polyline points="16 6 12 2 8 6"></polyline>
+          <line x1="12" y1="2" x2="12" y2="15"></line>
+        </svg>
+        <span data-text="shareApp">Share this tool</span>
+      </button>
+    </div>
+    <p data-text="howToUse"></p>
+    <p data-text="privacyDetail"></p>
+    <p data-text="rfcNote"></p>
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=totp-lab&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// Beta v001: full UI localization for en and zh-TW (plus zh-CN); remaining 15 locales
+// keep template common strings and safely fall back to English for TOTP-specific labels.
+const messages = {
+  "en": {
+    "name": "English",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "appTitle": "離線 2FA 驗證碼測試器",
+    "emptyLabel": "尚未載入密鑰",
+    "nextCodeLabel": "下一組",
+    "copyCode": "複製驗證碼",
+    "showQr": "QR Code",
+    "hideQr": "收合 QR",
+    "burnClear": "閱後即焚",
+    "privacyBadge": "100% 本機 Web Crypto 計算 · 預設不寫入儲存空間 · 閱後即焚",
+    "qrTitle": "手機掃描核對",
+    "qrHint": "開啟手機驗證器掃描這個 otpauth:// QR Code，即可直接核對動態驗證碼是否一致。",
+    "copySecret": "複製密鑰",
+    "copyUri": "複製 otpauth URI",
+    "secretLabel": "Base32 密鑰或 otpauth:// URI",
+    "showSecret": "顯示密鑰",
+    "hideSecret": "隱藏密鑰",
+    "generateTest": "產生測試密鑰",
+    "paste": "貼上",
+    "readyHint": "貼入 Base32 密鑰或 otpauth://totp/ 網址，或一鍵產生本機測試密鑰。",
+    "paramsTitle": "參數調整與規格驗算",
+    "algorithmLabel": "雜湊演算法",
+    "digitsLabel": "驗證碼位數",
+    "periodLabel": "更新週期（10–300 秒）",
+    "offsetLabel": "時鐘偏移核對",
+    "issuerLabel": "發行者（供 QR 使用）",
+    "accountLabel": "帳號標籤（供 QR 使用）",
+    "loadVector": "載入 RFC 6238 官方測試向量",
+    "vectorHint": "載入目前演算法對應的 RFC 6238 附錄 B 標準測試種子，方便跨實作驗算。",
+    "shareApp": "分享這個工具",
+    "howToUse": "貼入 Base32 密鑰或 otpauth://totp/ URI，即可完全離線即時產生 6 或 8 碼動態驗證碼。點擊「產生測試密鑰」會建立隨機密鑰並展開 QR Code，方便手機驗證器掃描對照。",
+    "privacyDetail": "所有計算皆在本機以瀏覽器內建 Web Crypto HMAC 完成。密鑰僅暫存於記憶體，絕不上傳、不放入網址、不寫入瀏覽器儲存空間或 Cookie；重新整理或點擊「閱後即焚」即立即抹除。",
+    "rfcNote": "實作 RFC 6238（TOTP）、RFC 4226（HOTP 動態截斷）與 RFC 4648（Base32）。支援 SHA-1、SHA-256、SHA-512、6 或 8 碼與 10–300 秒自訂週期。",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "測試密鑰",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "已載入有效 Base32 密鑰（僅留於記憶體）。",
+    "statusUriLoaded": "已解析 otpauth://totp/ URI 並同步參數。",
+    "statusGenerated": "已產生隨機測試密鑰，可用手機驗證器掃描 QR 核對。",
+    "statusVectorLoaded": "已載入 RFC 6238 附錄 B 官方測試種子（{alg}）。",
+    "statusBurned": "已清除記憶體中的密鑰、驗證碼與 QR Code。",
+    "statusInvalidBase32": "含無效 Base32 字元「{ch}」，僅允許 A–Z 與 2–7。",
+    "statusTooShort": "密鑰長度不足，無法解出至少 1 位元組。",
+    "statusUnsupportedHotp": "不支援計數型 HOTP URI，請使用 otpauth://totp/。",
+    "statusInvalidUri": "無法解析 otpauth:// URI，請檢查格式。",
+    "statusUnsupportedAlg": "不支援演算法「{detail}」，僅支援 SHA-1、SHA-256、SHA-512。",
+    "statusUnsupportedDigits": "僅支援 6 碼或 8 碼（收到「{detail}」）。",
+    "statusInvalidPeriod": "週期須為 10 到 300 之間的整數秒。",
+    "statusCryptoUnavailable": "目前瀏覽器環境無法使用 Web Crypto HMAC。",
+    "toastCodeCopied": "已複製驗證碼",
+    "toastSecretCopied": "已複製密鑰",
+    "toastUriCopied": "已複製 otpauth:// URI",
+    "toastCopyFailed": "無法自動複製，請手動選取複製。",
+    "toastPasteHint": "請使用 Ctrl+V、⌘V 或長按貼上。",
+    "toastPasteEmpty": "剪貼簿目前沒有文字。",
+    "toastGenerated": "已產生測試密鑰",
+    "toastBurned": "已焚毀清空",
+    "toastShared": "已複製工具網址（不含任何密鑰）",
+    "shareText": "離線 RFC 6238 TOTP 2FA 動態驗證碼測試器（本機 Web Crypto 計算、零上傳）。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "appTitle": "离线 2FA 验证码测试器",
+    "emptyLabel": "尚未载入密钥",
+    "nextCodeLabel": "下一组",
+    "copyCode": "复制验证码",
+    "showQr": "QR Code",
+    "hideQr": "收起 QR",
+    "burnClear": "阅后即焚",
+    "privacyBadge": "100% 本地 Web Crypto 计算 · 默认不写入存储 · 阅后即焚",
+    "qrTitle": "手机扫码核对",
+    "qrHint": "打开手机验证器扫描此 otpauth:// 二维码，即可直接核对动态验证码。",
+    "copySecret": "复制密钥",
+    "copyUri": "复制 otpauth URI",
+    "secretLabel": "Base32 密钥或 otpauth:// URI",
+    "showSecret": "显示密钥",
+    "hideSecret": "隐藏密钥",
+    "generateTest": "生成测试密钥",
+    "paste": "粘贴",
+    "readyHint": "粘贴 Base32 密钥或 otpauth://totp/ 链接，或一键生成本地测试密钥。",
+    "paramsTitle": "参数调整与标准验算",
+    "algorithmLabel": "哈希算法",
+    "digitsLabel": "验证码位数",
+    "periodLabel": "更新周期（10–300 秒）",
+    "offsetLabel": "时钟偏移核对",
+    "issuerLabel": "发行方（供 QR 使用）",
+    "accountLabel": "账号标签（供 QR 使用）",
+    "loadVector": "载入 RFC 6238 测试向量",
+    "vectorHint": "载入所选算法对应的 RFC 6238 附录 B 官方测试种子。",
+    "shareApp": "分享此工具",
+    "howToUse": "粘贴 Base32 密钥或 otpauth://totp/ URI，即可完全离线实时生成 6 或 8 位动态验证码。点击“生成测试密钥”可创建随机密钥并显示二维码供手机核对。",
+    "privacyDetail": "所有计算均在本地通过 Web Crypto HMAC 完成。密钥仅保留在内存中，不上传、不写入网址、不写入浏览器存储或 Cookie；刷新或点击“阅后即焚”即可清空。",
+    "rfcNote": "实现 RFC 6238（TOTP）、RFC 4226（动态截断）与 RFC 4648（Base32）。支持 SHA-1、SHA-256、SHA-512、6 或 8 位及 10–300 秒周期。",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "测试密钥",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "已载入有效 Base32 密钥（仅保留在内存中）。",
+    "statusUriLoaded": "已解析 otpauth://totp/ URI 并同步参数。",
+    "statusGenerated": "已生成随机测试密钥，可用手机验证器扫码核对。",
+    "statusVectorLoaded": "已载入 RFC 6238 附录 B 官方测试种子（{alg}）。",
+    "statusBurned": "已清除内存中的密钥、验证码与二维码。",
+    "statusInvalidBase32": "含无效 Base32 字符“{ch}”，仅允许 A–Z 与 2–7。",
+    "statusTooShort": "密钥过短，无法解码出至少 1 字节。",
+    "statusUnsupportedHotp": "不支持基于计数的 HOTP URI，请使用 otpauth://totp/。",
+    "statusInvalidUri": "无法解析 otpauth:// URI，请检查格式。",
+    "statusUnsupportedAlg": "不支持算法“{detail}”，请使用 SHA-1、SHA-256 或 SHA-512。",
+    "statusUnsupportedDigits": "仅支持 6 位或 8 位（收到“{detail}”）。",
+    "statusInvalidPeriod": "周期须为 10 到 300 之间的整数秒。",
+    "statusCryptoUnavailable": "当前浏览器环境无法使用 Web Crypto HMAC。",
+    "toastCodeCopied": "已复制验证码",
+    "toastSecretCopied": "已复制密钥",
+    "toastUriCopied": "已复制 otpauth:// URI",
+    "toastCopyFailed": "无法自动复制，请手动选择复制。",
+    "toastPasteHint": "请使用 Ctrl+V、⌘V 或长按粘贴。",
+    "toastPasteEmpty": "剪贴板为空。",
+    "toastGenerated": "已生成测试密钥",
+    "toastBurned": "已清空内存",
+    "toastShared": "已复制工具链接（不含任何密钥）",
+    "shareText": "离线 RFC 6238 TOTP 2FA 动态验证码测试器（本地 Web Crypto 计算、零上传）。"
+  },
+  "ja": {
+    "name": "日本語",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "ko": {
+    "name": "한국어",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "es": {
+    "name": "Español",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "pt": {
+    "name": "Português",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "fr": {
+    "name": "Français",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "de": {
+    "name": "Deutsch",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "it": {
+    "name": "Italiano",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "ru": {
+    "name": "Русский",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "ar": {
+    "name": "العربية",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "bn": {
+    "name": "বাংলা",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  },
+  "th": {
+    "name": "ไทย",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "appTitle": "Offline TOTP Lab",
+    "emptyLabel": "No secret loaded",
+    "nextCodeLabel": "Next",
+    "copyCode": "Copy code",
+    "showQr": "QR Code",
+    "hideQr": "Hide QR",
+    "burnClear": "Burn",
+    "privacyBadge": "Local Web Crypto only · Not stored by default · Burn after use",
+    "qrTitle": "Scan to cross-check",
+    "qrHint": "Open your phone authenticator app and scan this otpauth:// code to compare digits.",
+    "copySecret": "Copy secret",
+    "copyUri": "Copy otpauth URI",
+    "secretLabel": "Base32 Secret or otpauth:// URI",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "generateTest": "Generate test secret",
+    "paste": "Paste",
+    "readyHint": "Paste a Base32 key or otpauth://totp/ URI, or generate a local test secret.",
+    "paramsTitle": "Parameters & verification",
+    "algorithmLabel": "Algorithm",
+    "digitsLabel": "Digits",
+    "periodLabel": "Period (10–300 s)",
+    "offsetLabel": "Clock offset",
+    "issuerLabel": "Issuer (for QR)",
+    "accountLabel": "Account (for QR)",
+    "loadVector": "Load RFC 6238 test vector",
+    "vectorHint": "Loads the official RFC 6238 Appendix B seed for the selected hash algorithm.",
+    "shareApp": "Share this tool",
+    "howToUse": "Paste a Base32 secret or an otpauth://totp/ URI to generate live 6- or 8-digit TOTP codes completely offline. Use Generate test secret to create a random key and scan its QR Code with your phone authenticator to verify parity.",
+    "privacyDetail": "All calculations run locally via Web Crypto HMAC. Secrets live only in memory—never uploaded, never put in the URL, and never written to browser storage or cookies. Refreshing the page or tapping Burn clears them.",
+    "rfcNote": "Implements RFC 6238 (TOTP), RFC 4226 (HOTP dynamic truncation), and RFC 4648 (Base32). Supports SHA-1, SHA-256, SHA-512, 6 or 8 digits, and 10–300 second periods.",
+    "kindSecret": "Base32",
+    "kindUri": "otpauth://",
+    "kindTest": "Test key",
+    "kindVector": "RFC 6238",
+    "statusSecretLoaded": "Valid Base32 secret loaded in memory only.",
+    "statusUriLoaded": "Parsed otpauth://totp/ URI and synced parameters.",
+    "statusGenerated": "Generated random local test secret. Scan QR to verify on your phone.",
+    "statusVectorLoaded": "Loaded official RFC 6238 Appendix B test seed ({alg}).",
+    "statusBurned": "Cleared secret, code, and QR from memory.",
+    "statusInvalidBase32": "Invalid Base32 character \"{ch}\". Use A–Z and 2–7 only.",
+    "statusTooShort": "Secret is too short to decode at least 1 byte.",
+    "statusUnsupportedHotp": "HOTP (counter-based) URIs are not supported. Use otpauth://totp/.",
+    "statusInvalidUri": "Could not parse otpauth:// URI. Check the format.",
+    "statusUnsupportedAlg": "Unsupported algorithm \"{detail}\". Use SHA-1, SHA-256, or SHA-512.",
+    "statusUnsupportedDigits": "Only 6 or 8 digits are supported (got \"{detail}\").",
+    "statusInvalidPeriod": "Period must be an integer between 10 and 300 seconds.",
+    "statusCryptoUnavailable": "Web Crypto HMAC is unavailable in this browser context.",
+    "toastCodeCopied": "Code copied",
+    "toastSecretCopied": "Secret copied",
+    "toastUriCopied": "otpauth:// URI copied",
+    "toastCopyFailed": "Copy blocked. Select and copy manually.",
+    "toastPasteHint": "Paste with Ctrl+V, ⌘V, or long-press.",
+    "toastPasteEmpty": "Clipboard is empty.",
+    "toastGenerated": "Test secret generated",
+    "toastBurned": "Memory cleared",
+    "toastShared": "Tool link copied (no secrets included)",
+    "shareText": "Offline RFC 6238 TOTP 2FA code tester powered by Web Crypto."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure local RFC 6238 (TOTP) / RFC 4226 (HOTP) / RFC 4648 (Base32) helpers.
+// Zero network access, zero external dependencies, zero storage side effects.
+(function (global) {
+  const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const BASE32_MAP = Object.create(null);
+  for (let i = 0; i < BASE32_ALPHABET.length; i++) BASE32_MAP[BASE32_ALPHABET[i]] = i;
+
+  const ALGORITHMS = Object.freeze({
+    'SHA-1': { label: 'SHA-1', uri: 'SHA1', byteLength: 20 },
+    'SHA-256': { label: 'SHA-256', uri: 'SHA256', byteLength: 32 },
+    'SHA-512': { label: 'SHA-512', uri: 'SHA512', byteLength: 64 }
+  });
+
+  // Official RFC 6238 Appendix B test seed strings (ASCII bytes).
+  const RFC6238_SEEDS = Object.freeze({
+    'SHA-1': '12345678901234567890',
+    'SHA-256': '12345678901234567890123456789012',
+    'SHA-512': '1234567890123456789012345678901234567890123456789012345678901234'
+  });
+
+  function normalizeAlgorithm(value) {
+    if (!value) return 'SHA-1';
+    const clean = String(value).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean === 'SHA1') return 'SHA-1';
+    if (clean === 'SHA256') return 'SHA-256';
+    if (clean === 'SHA512') return 'SHA-512';
+    return null;
+  }
+
+  function asciiToBytes(text) {
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
+    return out;
+  }
+
+  function zeroizeBytes(bytes) {
+    if (bytes && typeof bytes.fill === 'function') bytes.fill(0);
+  }
+
+  function encodeBase32(bytes) {
+    if (!bytes || !bytes.length) return '';
+    let bits = 0;
+    let value = 0;
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) {
+      value = (value << 8) | bytes[i];
+      bits += 8;
+      while (bits >= 5) {
+        bits -= 5;
+        out += BASE32_ALPHABET[(value >>> bits) & 31];
+      }
+    }
+    if (bits > 0) {
+      out += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+    }
+    return out;
+  }
+
+  function decodeBase32(raw) {
+    const stripped = String(raw ?? '')
+      .replace(/[\s-]+/g, '')
+      .toUpperCase()
+      .replace(/=+$/, '');
+    if (!stripped) return { ok: false, code: 'empty' };
+
+    for (let i = 0; i < stripped.length; i++) {
+      const ch = stripped[i];
+      if (BASE32_MAP[ch] === undefined) {
+        return { ok: false, code: 'invalid_base32', badChar: ch };
+      }
+    }
+
+    const bytes = new Uint8Array(Math.floor((stripped.length * 5) / 8));
+    if (!bytes.length) return { ok: false, code: 'too_short' };
+
+    let bits = 0;
+    let value = 0;
+    let offset = 0;
+    for (let i = 0; i < stripped.length; i++) {
+      value = (value << 5) | BASE32_MAP[stripped[i]];
+      bits += 5;
+      if (bits >= 8) {
+        bits -= 8;
+        bytes[offset++] = (value >>> bits) & 0xff;
+      }
+    }
+    return {
+      ok: true,
+      normalized: stripped,
+      bytes: bytes.subarray(0, offset)
+    };
+  }
+
+  function groupSecret(secret) {
+    return String(secret || '').replace(/(.{4})(?=.)/g, '$1 ');
+  }
+
+  function parseOtpInput(raw) {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) return { ok: false, code: 'empty' };
+
+    if (/^otpauth:\/\//i.test(trimmed)) {
+      let url;
+      try {
+        url = new URL(trimmed);
+      } catch {
+        return { ok: false, code: 'invalid_uri' };
+      }
+      const kind = (url.hostname || url.host || '').toLowerCase();
+      if (kind === 'hotp') return { ok: false, code: 'unsupported_hotp' };
+      if (kind !== 'totp') return { ok: false, code: 'unsupported_uri' };
+
+      const rawLabel = url.pathname.replace(/^\/+/, '');
+      let label = rawLabel;
+      try { label = decodeURIComponent(rawLabel); } catch { /* keep raw label */ }
+
+      let labelIssuer = '';
+      let account = label.trim();
+      const colon = label.indexOf(':');
+      if (colon !== -1) {
+        labelIssuer = label.slice(0, colon).trim();
+        account = label.slice(colon + 1).trim();
+      }
+
+      const secretParam = url.searchParams.get('secret') || '';
+      const decoded = decodeBase32(secretParam);
+      if (!decoded.ok) return decoded;
+
+      const algParam = url.searchParams.get('algorithm');
+      const algorithm = normalizeAlgorithm(algParam);
+      if (!algorithm) {
+        return { ok: false, code: 'unsupported_alg', detail: String(algParam || '') };
+      }
+
+      const digitsParam = url.searchParams.get('digits');
+      let digits = 6;
+      if (digitsParam !== null && digitsParam.trim() !== '') {
+        const parsedDigits = Number(digitsParam);
+        if (parsedDigits !== 6 && parsedDigits !== 8) {
+          return { ok: false, code: 'unsupported_digits', detail: digitsParam };
+        }
+        digits = parsedDigits;
+      }
+
+      const periodParam = url.searchParams.get('period');
+      let period = 30;
+      if (periodParam !== null && periodParam.trim() !== '') {
+        const parsedPeriod = Number(periodParam);
+        if (!Number.isInteger(parsedPeriod) || parsedPeriod < 10 || parsedPeriod > 300) {
+          return { ok: false, code: 'invalid_period', detail: periodParam };
+        }
+        period = parsedPeriod;
+      }
+
+      const issuer = (url.searchParams.get('issuer') || labelIssuer || '').trim();
+      return {
+        ok: true,
+        source: 'uri',
+        secret: decoded.normalized,
+        bytes: decoded.bytes,
+        issuer,
+        account,
+        algorithm,
+        digits,
+        period
+      };
+    }
+
+    const decoded = decodeBase32(trimmed);
+    if (!decoded.ok) return decoded;
+    return {
+      ok: true,
+      source: 'secret',
+      secret: decoded.normalized,
+      bytes: decoded.bytes
+    };
+  }
+
+  function buildOtpAuthUri(config) {
+    const secret = String(config?.secret || '').replace(/[\s-]+/g, '').toUpperCase().replace(/=+$/, '');
+    if (!secret) return '';
+    const issuer = String(config?.issuer || '').trim();
+    const account = String(config?.account || '').trim() || 'demo@local';
+    const algorithm = normalizeAlgorithm(config?.algorithm) || 'SHA-1';
+    const digits = config?.digits === 8 ? 8 : 6;
+    const rawPeriod = Number(config?.period);
+    const period = Number.isInteger(rawPeriod) && rawPeriod >= 10 && rawPeriod <= 300 ? rawPeriod : 30;
+
+    const label = issuer
+      ? encodeURIComponent(issuer) + ':' + encodeURIComponent(account)
+      : encodeURIComponent(account);
+    const params = new URLSearchParams();
+    params.set('secret', secret);
+    if (issuer) params.set('issuer', issuer);
+    params.set('algorithm', ALGORITHMS[algorithm].uri);
+    params.set('digits', String(digits));
+    params.set('period', String(period));
+    return 'otpauth://totp/' + label + '?' + params.toString();
+  }
+
+  function generateSecretBytes(algorithm = 'SHA-1') {
+    const meta = ALGORITHMS[normalizeAlgorithm(algorithm) || 'SHA-1'];
+    const cryptoApi = global.crypto;
+    if (!cryptoApi || typeof cryptoApi.getRandomValues !== 'function') {
+      throw Error('crypto.getRandomValues unavailable');
+    }
+    const bytes = new Uint8Array(meta.byteLength);
+    cryptoApi.getRandomValues(bytes);
+    return bytes;
+  }
+
+  function counterToBytes(counter) {
+    const buf = new ArrayBuffer(8);
+    const view = new DataView(buf);
+    const safe = BigInt(counter);
+    view.setBigUint64(0, safe < 0n ? 0n : safe, false);
+    return new Uint8Array(buf);
+  }
+
+  async function computeTotpAtCounter(secretBytes, counter, algorithm = 'SHA-1', digits = 6) {
+    const subtle = global.crypto && global.crypto.subtle;
+    if (!subtle || typeof subtle.importKey !== 'function' || typeof subtle.sign !== 'function') {
+      const err = Error('Web Crypto API unavailable');
+      err.code = 'crypto_unavailable';
+      throw err;
+    }
+    const alg = normalizeAlgorithm(algorithm) || 'SHA-1';
+    const digitCount = digits === 8 ? 8 : 6;
+    const key = await subtle.importKey(
+      'raw',
+      secretBytes,
+      { name: 'HMAC', hash: { name: alg } },
+      false,
+      ['sign']
+    );
+    const hmacBuf = await subtle.sign('HMAC', key, counterToBytes(counter));
+    const hmac = new Uint8Array(hmacBuf);
+    const offset = hmac[hmac.length - 1] & 0x0f;
+    const binary =
+      ((hmac[offset] & 0x7f) << 24) |
+      ((hmac[offset + 1] & 0xff) << 16) |
+      ((hmac[offset + 2] & 0xff) << 8) |
+      (hmac[offset + 3] & 0xff);
+    const mod = digitCount === 8 ? 100000000 : 1000000;
+    return String(binary % mod).padStart(digitCount, '0');
+  }
+
+  async function computeTotp(options) {
+    const period = Number.isInteger(options.period) && options.period >= 10 && options.period <= 300
+      ? options.period : 30;
+    const nowSec = Math.floor((options.timestampMs ?? Date.now()) / 1000) + (options.offsetSeconds || 0);
+    const counter = Math.floor(nowSec / period);
+    const remaining = period - ((nowSec % period) + period) % period;
+    const code = await computeTotpAtCounter(options.secretBytes, counter, options.algorithm, options.digits);
+    return { code, counter, remaining, period };
+  }
+
+  function formatOtpCode(code) {
+    const text = String(code || '');
+    if (text.length === 6) return text.slice(0, 3) + ' ' + text.slice(3);
+    if (text.length === 8) return text.slice(0, 4) + ' ' + text.slice(4);
+    return text;
+  }
+
+  function getRfcVectorSecret(algorithm = 'SHA-1') {
+    const alg = normalizeAlgorithm(algorithm) || 'SHA-1';
+    return encodeBase32(asciiToBytes(RFC6238_SEEDS[alg]));
+  }
+
+  const api = {
+    ALGORITHMS,
+    RFC6238_SEEDS,
+    normalizeAlgorithm,
+    asciiToBytes,
+    zeroizeBytes,
+    encodeBase32,
+    decodeBase32,
+    groupSecret,
+    parseOtpInput,
+    buildOtpAuthUri,
+    generateSecretBytes,
+    counterToBytes,
+    computeTotpAtCounter,
+    computeTotp,
+    formatOtpCode,
+    getRfcVectorSecret
+  };
+
+  global.TotpLab = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+/* @paulmillr/qr 0.3.0 — browser wrapper, MIT option
+The MIT License (MIT)
+
+Copyright (c) 2023 Paul Miller (https://paulmillr.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+// Wrapped for offline browser use as global QrEncode(text, output, opts).
+'use strict';
+(function (global) {
+const exports = {};
+"use strict";
+/*!
+Copyright (c) 2023 Paul Miller (paulmillr.com)
+The library @paulmillr/qr is dual-licensed under the Apache 2.0 OR MIT license.
+You can select a license of your choice.
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+Object.defineProperty(exports, "__esModule", { value: true });
+exports._tests = exports.utils = exports.Encoding = exports.ECMode = exports.Bitmap = void 0;
+exports.utf8ToBytes = utf8ToBytes;
+exports.encodeQR = encodeQR;
+// Methods for creating QR code patterns
+// We do not use newline escape code directly in strings because it's not parser-friendly
+const chCodes = { newline: 10, reset: 27 };
+function assertNumber(n) {
+    if (!Number.isSafeInteger(n))
+        throw new Error(`integer expected: ${n}`);
+}
+function validateVersion(ver) {
+    if (!Number.isSafeInteger(ver) || ver < 1 || ver > 40)
+        throw new Error(`Invalid version=${ver}. Expected number [1..40]`);
+}
+function bin(dec, pad) {
+    return dec.toString(2).padStart(pad, '0');
+}
+function mod(a, b) {
+    const result = a % b;
+    return result >= 0 ? result : b + result;
+}
+function fillArr(length, val) {
+    return new Array(length).fill(val);
+}
+/**
+ * Interleaves byte blocks.
+ * @param blocks [[1, 2, 3], [4, 5, 6]]
+ * @returns [1, 4, 2, 5, 3, 6]
+ */
+function interleaveBytes(...blocks) {
+    let len = 0;
+    for (const b of blocks)
+        len = Math.max(len, b.length);
+    const res = [];
+    for (let i = 0; i < len; i++) {
+        for (const b of blocks) {
+            if (i >= b.length)
+                continue; // outside of block, skip
+            res.push(b[i]);
+        }
+    }
+    return new Uint8Array(res);
+}
+function includesAt(lst, pattern, index) {
+    if (index < 0 || index + pattern.length > lst.length)
+        return false;
+    for (let i = 0; i < pattern.length; i++)
+        if (pattern[i] !== lst[index + i])
+            return false;
+    return true;
+}
+// Optimize for minimal score/penalty
+function best() {
+    let best;
+    let bestScore = Infinity;
+    return {
+        add(score, value) {
+            if (score >= bestScore)
+                return;
+            best = value;
+            bestScore = score;
+        },
+        get: () => best,
+        score: () => bestScore,
+    };
+}
+// Based on https://github.com/paulmillr/scure-base/blob/main/index.ts
+function alphabet(alphabet) {
+    return {
+        has: (char) => alphabet.includes(char),
+        decode: (input) => {
+            if (!Array.isArray(input) || (input.length && typeof input[0] !== 'string'))
+                throw new Error('alphabet.decode input should be array of strings');
+            return input.map((letter) => {
+                if (typeof letter !== 'string')
+                    throw new Error(`alphabet.decode: not string element=${letter}`);
+                const index = alphabet.indexOf(letter);
+                if (index === -1)
+                    throw new Error(`Unknown letter: "${letter}". Allowed: ${alphabet}`);
+                return index;
+            });
+        },
+        encode: (digits) => {
+            if (!Array.isArray(digits) || (digits.length && typeof digits[0] !== 'number'))
+                throw new Error('alphabet.encode input should be an array of numbers');
+            return digits.map((i) => {
+                assertNumber(i);
+                if (i < 0 || i >= alphabet.length)
+                    throw new Error(`Digit index outside alphabet: ${i} (alphabet: ${alphabet.length})`);
+                return alphabet[i];
+            });
+        },
+    };
+}
+class Bitmap {
+    static size(size, limit) {
+        if (typeof size === 'number')
+            size = { height: size, width: size };
+        if (!Number.isSafeInteger(size.height) && size.height !== Infinity)
+            throw new Error(`Bitmap: invalid height=${size.height} (${typeof size.height})`);
+        if (!Number.isSafeInteger(size.width) && size.width !== Infinity)
+            throw new Error(`Bitmap: invalid width=${size.width} (${typeof size.width})`);
+        if (limit !== undefined) {
+            // Clamp length, so it won't overflow, also allows to use Infinity, so we draw until end
+            size = {
+                width: Math.min(size.width, limit.width),
+                height: Math.min(size.height, limit.height),
+            };
+        }
+        return size;
+    }
+    static fromString(s) {
+        // Remove linebreaks on start and end, so we draw in `` section
+        s = s.replace(/^\n+/g, '').replace(/\n+$/g, '');
+        const lines = s.split(String.fromCharCode(chCodes.newline));
+        const height = lines.length;
+        const data = new Array(height);
+        let width;
+        for (const line of lines) {
+            const row = line.split('').map((i) => {
+                if (i === 'X')
+                    return true;
+                if (i === ' ')
+                    return false;
+                if (i === '?')
+                    return undefined;
+                throw new Error(`Bitmap.fromString: unknown symbol=${i}`);
+            });
+            if (width && row.length !== width)
+                throw new Error(`Bitmap.fromString different row sizes: width=${width} cur=${row.length}`);
+            width = row.length;
+            data.push(row);
+        }
+        if (!width)
+            width = 0;
+        return new Bitmap({ height, width }, data);
+    }
+    constructor(size, data) {
+        const { height, width } = Bitmap.size(size);
+        this.data = data || Array.from({ length: height }, () => fillArr(width, undefined));
+        this.height = height;
+        this.width = width;
+    }
+    point(p) {
+        return this.data[p.y][p.x];
+    }
+    isInside(p) {
+        return 0 <= p.x && p.x < this.width && 0 <= p.y && p.y < this.height;
+    }
+    size(offset) {
+        if (!offset)
+            return { height: this.height, width: this.width };
+        const { x, y } = this.xy(offset);
+        return { height: this.height - y, width: this.width - x };
+    }
+    xy(c) {
+        if (typeof c === 'number')
+            c = { x: c, y: c };
+        if (!Number.isSafeInteger(c.x))
+            throw new Error(`Bitmap: invalid x=${c.x}`);
+        if (!Number.isSafeInteger(c.y))
+            throw new Error(`Bitmap: invalid y=${c.y}`);
+        // Do modulo, so we can use negative positions
+        c.x = mod(c.x, this.width);
+        c.y = mod(c.y, this.height);
+        return c;
+    }
+    // Basically every operation can be represented as rect
+    rect(c, size, value) {
+        const { x, y } = this.xy(c);
+        const { height, width } = Bitmap.size(size, this.size({ x, y }));
+        for (let yPos = 0; yPos < height; yPos++) {
+            for (let xPos = 0; xPos < width; xPos++) {
+                // NOTE: we use give function relative coordinates inside box
+                this.data[y + yPos][x + xPos] =
+                    typeof value === 'function'
+                        ? value({ x: xPos, y: yPos }, this.data[y + yPos][x + xPos])
+                        : value;
+            }
+        }
+        return this;
+    }
+    // returns rectangular part of bitmap
+    rectRead(c, size, fn) {
+        return this.rect(c, size, (c, cur) => {
+            fn(c, cur);
+            return cur;
+        });
+    }
+    // Horizontal & vertical lines
+    hLine(c, len, value) {
+        return this.rect(c, { width: len, height: 1 }, value);
+    }
+    vLine(c, len, value) {
+        return this.rect(c, { width: 1, height: len }, value);
+    }
+    // add border
+    border(border = 2, value) {
+        const height = this.height + 2 * border;
+        const width = this.width + 2 * border;
+        const v = fillArr(border, value);
+        const h = Array.from({ length: border }, () => fillArr(width, value));
+        return new Bitmap({ height, width }, [...h, ...this.data.map((i) => [...v, ...i, ...v]), ...h]);
+    }
+    // Embed another bitmap on coordinates
+    embed(c, bm) {
+        return this.rect(c, bm.size(), ({ x, y }) => bm.data[y][x]);
+    }
+    // returns rectangular part of bitmap
+    rectSlice(c, size = this.size()) {
+        const rect = new Bitmap(Bitmap.size(size, this.size(this.xy(c))));
+        this.rect(c, size, ({ x, y }, cur) => (rect.data[y][x] = cur));
+        return rect;
+    }
+    // Change shape, replace rows with columns (data[y][x] -> data[x][y])
+    inverse() {
+        const { height, width } = this;
+        const res = new Bitmap({ height: width, width: height });
+        return res.rect({ x: 0, y: 0 }, Infinity, ({ x, y }) => this.data[x][y]);
+    }
+    // Each pixel size is multiplied by factor
+    scale(factor) {
+        if (!Number.isSafeInteger(factor) || factor > 1024)
+            throw new Error(`invalid scale factor: ${factor}`);
+        const { height, width } = this;
+        const res = new Bitmap({ height: factor * height, width: factor * width });
+        return res.rect({ x: 0, y: 0 }, Infinity, ({ x, y }) => this.data[Math.floor(y / factor)][Math.floor(x / factor)]);
+    }
+    clone() {
+        const res = new Bitmap(this.size());
+        return res.rect({ x: 0, y: 0 }, this.size(), ({ x, y }) => this.data[y][x]);
+    }
+    // Ensure that there is no undefined values left
+    assertDrawn() {
+        this.rectRead(0, Infinity, (_, cur) => {
+            if (typeof cur !== 'boolean')
+                throw new Error(`Invalid color type=${typeof cur}`);
+        });
+    }
+    // Simple string representation for debugging
+    toString() {
+        return this.data
+            .map((i) => i.map((j) => (j === undefined ? '?' : j ? 'X' : ' ')).join(''))
+            .join(String.fromCharCode(chCodes.newline));
+    }
+    toASCII() {
+        const { height, width, data } = this;
+        let out = '';
+        // Terminal character height is x2 of character width, so we process two rows of bitmap
+        // to produce one row of ASCII
+        for (let y = 0; y < height; y += 2) {
+            for (let x = 0; x < width; x++) {
+                const first = data[y][x];
+                const second = y + 1 >= height ? true : data[y + 1][x]; // if last row outside bitmap, make it black
+                if (!first && !second)
+                    out += '█'; // both rows white (empty)
+                else if (!first && second)
+                    out += '▀'; // top row white
+                else if (first && !second)
+                    out += '▄'; // down row white
+                else if (first && second)
+                    out += ' '; // both rows black
+            }
+            out += String.fromCharCode(chCodes.newline);
+        }
+        return out;
+    }
+    toTerm() {
+        const cc = String.fromCharCode(chCodes.reset);
+        const reset = cc + '[0m';
+        const whiteBG = cc + '[1;47m  ' + reset;
+        const darkBG = cc + `[40m  ` + reset;
+        return this.data
+            .map((i) => i.map((j) => (j ? darkBG : whiteBG)).join(''))
+            .join(String.fromCharCode(chCodes.newline));
+    }
+    toSVG() {
+        let out = `<svg xmlns:svg="http://www.w3.org/2000/svg" viewBox="0 0 ${this.width} ${this.height}" version="1.1" xmlns="http://www.w3.org/2000/svg">`;
+        this.rectRead(0, Infinity, ({ x, y }, val) => {
+            if (val)
+                out += `<rect x="${x}" y="${y}" width="1" height="1" />`;
+        });
+        out += '</svg>';
+        return out;
+    }
+    toGIF() {
+        // NOTE: Small, but inefficient implementation.
+        // Uses 1 byte per pixel, but still less bloated than SVG.
+        const u16le = (i) => [i & 0xff, (i >>> 8) & 0xff];
+        const dims = [...u16le(this.width), ...u16le(this.height)];
+        const data = [];
+        this.rectRead(0, Infinity, (_, cur) => data.push(+(cur === true)));
+        const N = 126; // Block size
+        // prettier-ignore
+        const bytes = [
+            0x47, 0x49, 0x46, 0x38, 0x37, 0x61, ...dims, 0xf6, 0x00, 0x00, 0xff, 0xff, 0xff,
+            ...fillArr(3 * 127, 0x00), 0x2c, 0x00, 0x00, 0x00, 0x00, ...dims, 0x00, 0x07
+        ];
+        const fullChunks = Math.floor(data.length / N);
+        // Full blocks
+        for (let i = 0; i < fullChunks; i++)
+            bytes.push(N + 1, 0x80, ...data.slice(N * i, N * (i + 1)).map((i) => +i));
+        // Remaining bytes
+        bytes.push((data.length % N) + 1, 0x80, ...data.slice(fullChunks * N).map((i) => +i));
+        bytes.push(0x01, 0x81, 0x00, 0x3b);
+        return new Uint8Array(bytes);
+    }
+    toImage(isRGB = false) {
+        const { height, width } = this.size();
+        const data = new Uint8Array(height * width * (isRGB ? 3 : 4));
+        let i = 0;
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const value = !!this.data[y][x] ? 0 : 255;
+                data[i++] = value;
+                data[i++] = value;
+                data[i++] = value;
+                if (!isRGB)
+                    data[i++] = 255; // alpha channel
+            }
+        }
+        return { height, width, data };
+    }
+}
+exports.Bitmap = Bitmap;
+// End of utils
+// Runtime type-checking
+// Low: 7%, medium: 15%, quartile: 25%, high: 30%
+exports.ECMode = ['low', 'medium', 'quartile', 'high'];
+exports.Encoding = ['numeric', 'alphanumeric', 'byte', 'kanji', 'eci'];
+// Various constants & tables
+// prettier-ignore
+const BYTES = [
+    // 1,  2,  3,   4,   5,   6,   7,   8,   9,  10,  11,  12,  13,  14,  15,  16,  17,  18,  19,   20,
+    26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 404, 466, 532, 581, 655, 733, 815, 901, 991, 1085,
+    //  21,   22,   23,   24,   25,   26,   27,   28,   29,   30,   31,   32,   33,   34,   35,   36,   37,   38,   39,   40
+    1156, 1258, 1364, 1474, 1588, 1706, 1828, 1921, 2051, 2185, 2323, 2465, 2611, 2761, 2876, 3034, 3196, 3362, 3532, 3706,
+];
+// prettier-ignore
+const WORDS_PER_BLOCK = {
+    // Version 1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
+    low: [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    medium: [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+    quartile: [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    high: [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+};
+// prettier-ignore
+const ECC_BLOCKS = {
+    // Version   1, 2, 3, 4, 5, 6, 7, 8, 9,10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40
+    low: [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+    medium: [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+    quartile: [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+    high: [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81],
+};
+const info = {
+    size: {
+        encode: (ver) => 21 + 4 * (ver - 1), // ver1 = 21, ver40=177 blocks
+        decode: (size) => (size - 17) / 4,
+    },
+    sizeType: (ver) => Math.floor((ver + 7) / 17),
+    // Based on https://codereview.stackexchange.com/questions/74925/algorithm-to-generate-this-alignment-pattern-locations-table-for-qr-codes
+    alignmentPatterns(ver) {
+        if (ver === 1)
+            return [];
+        const first = 6;
+        const last = info.size.encode(ver) - first - 1;
+        const distance = last - first;
+        const count = Math.ceil(distance / 28);
+        let interval = Math.floor(distance / count);
+        if (interval % 2)
+            interval += 1;
+        else if ((distance % count) * 2 >= count)
+            interval += 2;
+        const res = [first];
+        for (let m = 1; m < count; m++)
+            res.push(last - (count - m) * interval);
+        res.push(last);
+        return res;
+    },
+    ECCode: {
+        low: 0b01,
+        medium: 0b00,
+        quartile: 0b11,
+        high: 0b10,
+    },
+    formatMask: 0b101010000010010,
+    formatBits(ecc, maskIdx) {
+        const data = (info.ECCode[ecc] << 3) | maskIdx;
+        let d = data;
+        for (let i = 0; i < 10; i++)
+            d = (d << 1) ^ ((d >> 9) * 0b10100110111);
+        return ((data << 10) | d) ^ info.formatMask;
+    },
+    versionBits(ver) {
+        let d = ver;
+        for (let i = 0; i < 12; i++)
+            d = (d << 1) ^ ((d >> 11) * 0b1111100100101);
+        return (ver << 12) | d;
+    },
+    alphabet: {
+        numeric: alphabet('0123456789'),
+        alphanumerc: alphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:'),
+    }, // as Record<EncodingType, ReturnType<typeof alphabet>>,
+    lengthBits(ver, type) {
+        const table = {
+            numeric: [10, 12, 14],
+            alphanumeric: [9, 11, 13],
+            byte: [8, 16, 16],
+            kanji: [8, 10, 12],
+            eci: [0, 0, 0],
+        };
+        return table[type][info.sizeType(ver)];
+    },
+    modeBits: {
+        numeric: '0001',
+        alphanumeric: '0010',
+        byte: '0100',
+        kanji: '1000',
+        eci: '0111',
+    },
+    capacity(ver, ecc) {
+        const bytes = BYTES[ver - 1];
+        const words = WORDS_PER_BLOCK[ecc][ver - 1];
+        const numBlocks = ECC_BLOCKS[ecc][ver - 1];
+        const blockLen = Math.floor(bytes / numBlocks) - words;
+        const shortBlocks = numBlocks - (bytes % numBlocks);
+        return {
+            words,
+            numBlocks,
+            shortBlocks,
+            blockLen,
+            capacity: (bytes - words * numBlocks) * 8,
+            total: (words + blockLen) * numBlocks + numBlocks - shortBlocks,
+        };
+    },
+};
+const PATTERNS = [
+    (x, y) => (x + y) % 2 == 0,
+    (_x, y) => y % 2 == 0,
+    (x, _y) => x % 3 == 0,
+    (x, y) => (x + y) % 3 == 0,
+    (x, y) => (Math.floor(y / 2) + Math.floor(x / 3)) % 2 == 0,
+    (x, y) => ((x * y) % 2) + ((x * y) % 3) == 0,
+    (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 == 0,
+    (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 == 0,
+];
+// Galois field && reed-solomon encoding
+const GF = {
+    tables: ((p_poly) => {
+        const exp = fillArr(256, 0);
+        const log = fillArr(256, 0);
+        for (let i = 0, x = 1; i < 256; i++) {
+            exp[i] = x;
+            log[x] = i;
+            x <<= 1;
+            if (x & 0x100)
+                x ^= p_poly;
+        }
+        return { exp, log };
+    })(0x11d),
+    exp: (x) => GF.tables.exp[x],
+    log(x) {
+        if (x === 0)
+            throw new Error(`GF.log: invalid arg=${x}`);
+        return GF.tables.log[x] % 255;
+    },
+    mul(x, y) {
+        if (x === 0 || y === 0)
+            return 0;
+        return GF.tables.exp[(GF.tables.log[x] + GF.tables.log[y]) % 255];
+    },
+    add: (x, y) => x ^ y,
+    pow: (x, e) => GF.tables.exp[(GF.tables.log[x] * e) % 255],
+    inv(x) {
+        if (x === 0)
+            throw new Error(`GF.inverse: invalid arg=${x}`);
+        return GF.tables.exp[255 - GF.tables.log[x]];
+    },
+    polynomial(poly) {
+        if (poly.length == 0)
+            throw new Error('GF.polymomial: invalid length');
+        if (poly[0] !== 0)
+            return poly;
+        // Strip leading zeros
+        let i = 0;
+        for (; i < poly.length - 1 && poly[i] == 0; i++)
+            ;
+        return poly.slice(i);
+    },
+    monomial(degree, coefficient) {
+        if (degree < 0)
+            throw new Error(`GF.monomial: invalid degree=${degree}`);
+        if (coefficient == 0)
+            return [0];
+        let coefficients = fillArr(degree + 1, 0);
+        coefficients[0] = coefficient;
+        return GF.polynomial(coefficients);
+    },
+    degree: (a) => a.length - 1,
+    coefficient: (a, degree) => a[GF.degree(a) - degree],
+    mulPoly(a, b) {
+        if (a[0] === 0 || b[0] === 0)
+            return [0];
+        const res = fillArr(a.length + b.length - 1, 0);
+        for (let i = 0; i < a.length; i++) {
+            for (let j = 0; j < b.length; j++) {
+                res[i + j] = GF.add(res[i + j], GF.mul(a[i], b[j]));
+            }
+        }
+        return GF.polynomial(res);
+    },
+    mulPolyScalar(a, scalar) {
+        if (scalar == 0)
+            return [0];
+        if (scalar == 1)
+            return a;
+        const res = fillArr(a.length, 0);
+        for (let i = 0; i < a.length; i++)
+            res[i] = GF.mul(a[i], scalar);
+        return GF.polynomial(res);
+    },
+    mulPolyMonomial(a, degree, coefficient) {
+        if (degree < 0)
+            throw new Error('GF.mulPolyMonomial: invalid degree');
+        if (coefficient == 0)
+            return [0];
+        const res = fillArr(a.length + degree, 0);
+        for (let i = 0; i < a.length; i++)
+            res[i] = GF.mul(a[i], coefficient);
+        return GF.polynomial(res);
+    },
+    addPoly(a, b) {
+        if (a[0] === 0)
+            return b;
+        if (b[0] === 0)
+            return a;
+        let smaller = a;
+        let larger = b;
+        if (smaller.length > larger.length)
+            [smaller, larger] = [larger, smaller];
+        let sumDiff = fillArr(larger.length, 0);
+        let lengthDiff = larger.length - smaller.length;
+        let s = larger.slice(0, lengthDiff);
+        for (let i = 0; i < s.length; i++)
+            sumDiff[i] = s[i];
+        for (let i = lengthDiff; i < larger.length; i++)
+            sumDiff[i] = GF.add(smaller[i - lengthDiff], larger[i]);
+        return GF.polynomial(sumDiff);
+    },
+    remainderPoly(data, divisor) {
+        const out = Array.from(data);
+        for (let i = 0; i < data.length - divisor.length + 1; i++) {
+            const elm = out[i];
+            if (elm === 0)
+                continue;
+            for (let j = 1; j < divisor.length; j++) {
+                if (divisor[j] !== 0)
+                    out[i + j] = GF.add(out[i + j], GF.mul(divisor[j], elm));
+            }
+        }
+        return out.slice(data.length - divisor.length + 1, out.length);
+    },
+    divisorPoly(degree) {
+        let g = [1];
+        for (let i = 0; i < degree; i++)
+            g = GF.mulPoly(g, [1, GF.pow(2, i)]);
+        return g;
+    },
+    evalPoly(poly, a) {
+        if (a == 0)
+            return GF.coefficient(poly, 0); // Just return the x^0 coefficient
+        let res = poly[0];
+        for (let i = 1; i < poly.length; i++)
+            res = GF.add(GF.mul(a, res), poly[i]);
+        return res;
+    },
+    // TODO: cleanup
+    euclidian(a, b, R) {
+        // Force degree(a) >= degree(b)
+        if (GF.degree(a) < GF.degree(b))
+            [a, b] = [b, a];
+        let rLast = a;
+        let r = b;
+        let tLast = [0];
+        let t = [1];
+        // while degree of Ri ≥ t/2
+        while (2 * GF.degree(r) >= R) {
+            let rLastLast = rLast;
+            let tLastLast = tLast;
+            rLast = r;
+            tLast = t;
+            if (rLast[0] === 0)
+                throw new Error('rLast[0] === 0');
+            r = rLastLast;
+            let q = [0];
+            const dltInverse = GF.inv(rLast[0]);
+            while (GF.degree(r) >= GF.degree(rLast) && r[0] !== 0) {
+                const degreeDiff = GF.degree(r) - GF.degree(rLast);
+                const scale = GF.mul(r[0], dltInverse);
+                q = GF.addPoly(q, GF.monomial(degreeDiff, scale));
+                r = GF.addPoly(r, GF.mulPolyMonomial(rLast, degreeDiff, scale));
+            }
+            q = GF.mulPoly(q, tLast);
+            t = GF.addPoly(q, tLastLast);
+            if (GF.degree(r) >= GF.degree(rLast))
+                throw new Error(`Division failed r: ${r}, rLast: ${rLast}`);
+        }
+        const sigmaTildeAtZero = GF.coefficient(t, 0);
+        if (sigmaTildeAtZero == 0)
+            throw new Error('sigmaTilde(0) was zero');
+        const inverse = GF.inv(sigmaTildeAtZero);
+        return [GF.mulPolyScalar(t, inverse), GF.mulPolyScalar(r, inverse)];
+    },
+};
+function RS(eccWords) {
+    return {
+        encode(from) {
+            const d = GF.divisorPoly(eccWords);
+            const pol = Array.from(from);
+            pol.push(...d.slice(0, -1).fill(0));
+            return Uint8Array.from(GF.remainderPoly(pol, d));
+        },
+        decode(to) {
+            const res = to.slice();
+            const poly = GF.polynomial(Array.from(to));
+            // Find errors
+            let syndrome = fillArr(eccWords, 0);
+            let hasError = false;
+            for (let i = 0; i < eccWords; i++) {
+                const evl = GF.evalPoly(poly, GF.exp(i));
+                syndrome[syndrome.length - 1 - i] = evl;
+                if (evl !== 0)
+                    hasError = true;
+            }
+            if (!hasError)
+                return res;
+            syndrome = GF.polynomial(syndrome);
+            const monomial = GF.monomial(eccWords, 1);
+            const [errorLocator, errorEvaluator] = GF.euclidian(monomial, syndrome, eccWords);
+            // Error locations
+            const locations = fillArr(GF.degree(errorLocator), 0);
+            let e = 0;
+            for (let i = 1; i < 256 && e < locations.length; i++) {
+                if (GF.evalPoly(errorLocator, i) === 0)
+                    locations[e++] = GF.inv(i);
+            }
+            if (e !== locations.length)
+                throw new Error('RS.decode: invalid errors number');
+            for (let i = 0; i < locations.length; i++) {
+                const pos = res.length - 1 - GF.log(locations[i]);
+                if (pos < 0)
+                    throw new Error('RS.decode: invalid error location');
+                const xiInverse = GF.inv(locations[i]);
+                let denominator = 1;
+                for (let j = 0; j < locations.length; j++) {
+                    if (i === j)
+                        continue;
+                    denominator = GF.mul(denominator, GF.add(1, GF.mul(locations[j], xiInverse)));
+                }
+                res[pos] = GF.add(res[pos], GF.mul(GF.evalPoly(errorEvaluator, xiInverse), GF.inv(denominator)));
+            }
+            return res;
+        },
+    };
+}
+// Interleaves blocks
+function interleave(ver, ecc) {
+    const { words, shortBlocks, numBlocks, blockLen, total } = info.capacity(ver, ecc);
+    const rs = RS(words);
+    return {
+        encode(bytes) {
+            // Add error correction to bytes
+            const blocks = [];
+            const eccBlocks = [];
+            for (let i = 0; i < numBlocks; i++) {
+                const isShort = i < shortBlocks;
+                const len = blockLen + (isShort ? 0 : 1);
+                blocks.push(bytes.subarray(0, len));
+                eccBlocks.push(rs.encode(bytes.subarray(0, len)));
+                bytes = bytes.subarray(len);
+            }
+            const resBlocks = interleaveBytes(...blocks);
+            const resECC = interleaveBytes(...eccBlocks);
+            const res = new Uint8Array(resBlocks.length + resECC.length);
+            res.set(resBlocks);
+            res.set(resECC, resBlocks.length);
+            return res;
+        },
+        decode(data) {
+            if (data.length !== total)
+                throw new Error(`interleave.decode: len(data)=${data.length}, total=${total}`);
+            const blocks = [];
+            for (let i = 0; i < numBlocks; i++) {
+                const isShort = i < shortBlocks;
+                blocks.push(new Uint8Array(words + blockLen + (isShort ? 0 : 1)));
+            }
+            // Short blocks
+            let pos = 0;
+            for (let i = 0; i < blockLen; i++) {
+                for (let j = 0; j < numBlocks; j++)
+                    blocks[j][i] = data[pos++];
+            }
+            // Long blocks
+            for (let j = shortBlocks; j < numBlocks; j++)
+                blocks[j][blockLen] = data[pos++];
+            // ECC
+            for (let i = blockLen; i < blockLen + words; i++) {
+                for (let j = 0; j < numBlocks; j++) {
+                    const isShort = j < shortBlocks;
+                    blocks[j][i + (isShort ? 0 : 1)] = data[pos++];
+                }
+            }
+            // Decode
+            // Error-correct and copy data blocks together into a stream of bytes
+            const res = [];
+            for (const block of blocks)
+                res.push(...Array.from(rs.decode(block)).slice(0, -words));
+            return Uint8Array.from(res);
+        },
+    };
+}
+// Draw
+// Generic template per version+ecc+mask. Can be cached, to speedup calculations.
+function drawTemplate(ver, ecc, maskIdx, test = false) {
+    const size = info.size.encode(ver);
+    let b = new Bitmap(size + 2);
+    // Finder patterns
+    // We draw full pattern and later slice, since before addition of borders finder is truncated by one pixel on sides
+    const finder = new Bitmap(3).rect(0, 3, true).border(1, false).border(1, true).border(1, false);
+    b = b
+        .embed(0, finder) // top left
+        .embed({ x: -finder.width, y: 0 }, finder) // top right
+        .embed({ x: 0, y: -finder.height }, finder); // bottom left
+    b = b.rectSlice(1, size);
+    // Alignment patterns
+    const align = new Bitmap(1).rect(0, 1, true).border(1, false).border(1, true);
+    const alignPos = info.alignmentPatterns(ver);
+    for (const y of alignPos) {
+        for (const x of alignPos) {
+            if (b.data[y][x] !== undefined)
+                continue;
+            b.embed({ x: x - 2, y: y - 2 }, align); // center of pattern should be at position
+        }
+    }
+    // Timing patterns
+    b = b
+        .hLine({ x: 0, y: 6 }, Infinity, ({ x }, cur) => (cur === undefined ? x % 2 == 0 : cur))
+        .vLine({ x: 6, y: 0 }, Infinity, ({ y }, cur) => (cur === undefined ? y % 2 == 0 : cur));
+    // Format information
+    {
+        const bits = info.formatBits(ecc, maskIdx);
+        const getBit = (i) => !test && ((bits >> i) & 1) == 1;
+        // vertical
+        for (let i = 0; i < 6; i++)
+            b.data[i][8] = getBit(i); // right of top-left finder
+        // TODO: re-write as lines, like:
+        // b.vLine({ x: 8, y: 0 }, 6, ({ x, y }) => getBit(y));
+        for (let i = 6; i < 8; i++)
+            b.data[i + 1][8] = getBit(i); // after timing pattern
+        for (let i = 8; i < 15; i++)
+            b.data[size - 15 + i][8] = getBit(i); // right of bottom-left finder
+        // horizontal
+        for (let i = 0; i < 8; i++)
+            b.data[8][size - i - 1] = getBit(i); // under top-right finder
+        for (let i = 8; i < 9; i++)
+            b.data[8][15 - i - 1 + 1] = getBit(i); // VVV, after timing
+        for (let i = 9; i < 15; i++)
+            b.data[8][15 - i - 1] = getBit(i); // under top-left finder
+        b.data[size - 8][8] = !test; // bottom-left finder, right
+    }
+    // Version information
+    if (ver >= 7) {
+        const bits = info.versionBits(ver);
+        for (let i = 0; i < 18; i += 1) {
+            const bit = !test && ((bits >> i) & 1) == 1;
+            const x = Math.floor(i / 3);
+            const y = (i % 3) + size - 8 - 3;
+            // two copies
+            b.data[x][y] = bit;
+            b.data[y][x] = bit;
+        }
+    }
+    return b;
+}
+// zigzag: bottom->top && top->bottom
+function zigzag(tpl, maskIdx, fn) {
+    const size = tpl.height;
+    const pattern = PATTERNS[maskIdx];
+    // zig-zag pattern
+    let dir = -1;
+    let y = size - 1;
+    // two columns at time
+    for (let xOffset = size - 1; xOffset > 0; xOffset -= 2) {
+        if (xOffset == 6)
+            xOffset = 5; // skip vertical timing pattern
+        for (;; y += dir) {
+            for (let j = 0; j < 2; j += 1) {
+                const x = xOffset - j;
+                if (tpl.data[y][x] !== undefined)
+                    continue; // skip already written elements
+                fn(x, y, pattern(x, y));
+            }
+            if (y + dir < 0 || y + dir >= size)
+                break;
+        }
+        dir = -dir; // change direction
+    }
+}
+// NOTE: byte encoding is just representation, QR works with strings only. Most decoders will fail on raw byte array,
+// since they expect unicode or other text encoding inside bytes
+function detectType(str) {
+    let type = 'numeric';
+    for (let x of str) {
+        if (info.alphabet.numeric.has(x))
+            continue;
+        type = 'alphanumeric';
+        if (!info.alphabet.alphanumerc.has(x))
+            return 'byte';
+    }
+    return type;
+}
+/**
+ * @example utf8ToBytes('abc') // new Uint8Array([97, 98, 99])
+ */
+function utf8ToBytes(str) {
+    if (typeof str !== 'string')
+        throw new Error(`utf8ToBytes expected string, got ${typeof str}`);
+    return new Uint8Array(new TextEncoder().encode(str)); // https://bugzil.la/1681809
+}
+function encode(ver, ecc, data, type) {
+    let encoded = '';
+    let dataLen = data.length;
+    if (type === 'numeric') {
+        const t = info.alphabet.numeric.decode(data.split(''));
+        const n = t.length;
+        for (let i = 0; i < n - 2; i += 3)
+            encoded += bin(t[i] * 100 + t[i + 1] * 10 + t[i + 2], 10);
+        if (n % 3 === 1) {
+            encoded += bin(t[n - 1], 4);
+        }
+        else if (n % 3 === 2) {
+            encoded += bin(t[n - 2] * 10 + t[n - 1], 7);
+        }
+    }
+    else if (type === 'alphanumeric') {
+        const t = info.alphabet.alphanumerc.decode(data.split(''));
+        const n = t.length;
+        for (let i = 0; i < n - 1; i += 2)
+            encoded += bin(t[i] * 45 + t[i + 1], 11);
+        if (n % 2 == 1)
+            encoded += bin(t[n - 1], 6); // pad if odd number of chars
+    }
+    else if (type === 'byte') {
+        const utf8 = utf8ToBytes(data);
+        dataLen = utf8.length;
+        encoded = Array.from(utf8)
+            .map((i) => bin(i, 8))
+            .join('');
+    }
+    else {
+        throw new Error('encode: unsupported type');
+    }
+    const { capacity } = info.capacity(ver, ecc);
+    const len = bin(dataLen, info.lengthBits(ver, type));
+    let bits = info.modeBits[type] + len + encoded;
+    if (bits.length > capacity)
+        throw new Error('Capacity overflow');
+    // Terminator
+    bits += '0'.repeat(Math.min(4, Math.max(0, capacity - bits.length)));
+    // Pad bits string untill full byte
+    if (bits.length % 8)
+        bits += '0'.repeat(8 - (bits.length % 8));
+    // Add padding until capacity is full
+    const padding = '1110110000010001';
+    for (let idx = 0; bits.length !== capacity; idx++)
+        bits += padding[idx % padding.length];
+    // Convert a bitstring to array of bytes
+    const bytes = Uint8Array.from(bits.match(/(.{8})/g).map((i) => Number(`0b${i}`)));
+    return interleave(ver, ecc).encode(bytes);
+}
+// DRAW
+function drawQR(ver, ecc, data, maskIdx, test = false) {
+    const b = drawTemplate(ver, ecc, maskIdx, test);
+    let i = 0;
+    const need = 8 * data.length;
+    zigzag(b, maskIdx, (x, y, mask) => {
+        let value = false;
+        if (i < need) {
+            value = ((data[i >>> 3] >> ((7 - i) & 7)) & 1) !== 0;
+            i++;
+        }
+        b.data[y][x] = value !== mask; // !== as xor
+    });
+    if (i !== need)
+        throw new Error('QR: bytes left after draw');
+    return b;
+}
+function penalty(bm) {
+    const inverse = bm.inverse();
+    // Adjacent modules in row/column in same | No. of modules = (5 + i) color
+    const sameColor = (row) => {
+        let res = 0;
+        for (let i = 0, same = 1, last = undefined; i < row.length; i++) {
+            if (last === row[i]) {
+                same++;
+                if (i !== row.length - 1)
+                    continue; // handle last element
+            }
+            if (same >= 5)
+                res += 3 + (same - 5);
+            last = row[i];
+            same = 1;
+        }
+        return res;
+    };
+    let adjacent = 0;
+    bm.data.forEach((row) => (adjacent += sameColor(row)));
+    inverse.data.forEach((column) => (adjacent += sameColor(column)));
+    // Block of modules in same color (Block size = 2x2)
+    let box = 0;
+    let b = bm.data;
+    const lastW = bm.width - 1;
+    const lastH = bm.height - 1;
+    for (let x = 0; x < lastW; x++) {
+        for (let y = 0; y < lastH; y++) {
+            const x1 = x + 1;
+            const y1 = y + 1;
+            if (b[x][y] === b[x1][y] && b[x1][y] === b[x][y1] && b[x1][y] === b[x1][y1]) {
+                box += 3;
+            }
+        }
+    }
+    // 1:1:3:1:1 ratio (dark:light:dark:light:dark) pattern in row/column, preceded or followed by light area 4 modules wide
+    const finderPattern = (row) => {
+        const finderPattern = [true, false, true, true, true, false, true]; // dark:light:dark:light:dark
+        const lightPattern = [false, false, false, false]; // light area 4 modules wide
+        const p1 = [...finderPattern, ...lightPattern];
+        const p2 = [...lightPattern, ...finderPattern];
+        let res = 0;
+        for (let i = 0; i < row.length; i++) {
+            if (includesAt(row, p1, i))
+                res += 40;
+            if (includesAt(row, p2, i))
+                res += 40;
+        }
+        return res;
+    };
+    let finder = 0;
+    for (const row of bm.data)
+        finder += finderPattern(row);
+    for (const column of inverse.data)
+        finder += finderPattern(column);
+    // Proportion of dark modules in entire symbol
+    // Add 10 points to a deviation of 5% increment or decrement in the proportion
+    // ratio of dark module from the referential 50%
+    let darkPixels = 0;
+    bm.rectRead(0, Infinity, (_c, val) => (darkPixels += val ? 1 : 0));
+    const darkPercent = (darkPixels / (bm.height * bm.width)) * 100;
+    const dark = 10 * Math.floor(Math.abs(darkPercent - 50) / 5);
+    return adjacent + box + finder + dark;
+}
+// Selects best mask according to penalty, if no mask is provided
+function drawQRBest(ver, ecc, data, maskIdx) {
+    if (maskIdx === undefined) {
+        const bestMask = best();
+        for (let mask = 0; mask < PATTERNS.length; mask++)
+            bestMask.add(penalty(drawQR(ver, ecc, data, mask, true)), mask);
+        maskIdx = bestMask.get();
+    }
+    if (maskIdx === undefined)
+        throw new Error('Cannot find mask'); // Should never happen
+    return drawQR(ver, ecc, data, maskIdx);
+}
+function validateECC(ec) {
+    if (!exports.ECMode.includes(ec))
+        throw new Error(`Invalid error correction mode=${ec}. Expected: ${exports.ECMode}`);
+}
+function validateEncoding(enc) {
+    if (!exports.Encoding.includes(enc))
+        throw new Error(`Encoding: invalid mode=${enc}. Expected: ${exports.Encoding}`);
+    if (enc === 'kanji' || enc === 'eci')
+        throw new Error(`Encoding: ${enc} is not supported (yet?).`);
+}
+function validateMask(mask) {
+    if (![0, 1, 2, 3, 4, 5, 6, 7].includes(mask) || !PATTERNS[mask])
+        throw new Error(`Invalid mask=${mask}. Expected number [0..7]`);
+}
+function encodeQR(text, output = 'raw', opts = {}) {
+    const ecc = opts.ecc !== undefined ? opts.ecc : 'medium';
+    validateECC(ecc);
+    const encoding = opts.encoding !== undefined ? opts.encoding : detectType(text);
+    validateEncoding(encoding);
+    if (opts.mask !== undefined)
+        validateMask(opts.mask);
+    let ver = opts.version;
+    let data, err = new Error('Unknown error');
+    if (ver !== undefined) {
+        validateVersion(ver);
+        data = encode(ver, ecc, text, encoding);
+    }
+    else {
+        // If no version is provided, try to find smallest one which fits
+        // Currently just scans all version, can be significantly speedup if needed
+        for (let i = 1; i <= 40; i++) {
+            try {
+                data = encode(i, ecc, text, encoding);
+                ver = i;
+                break;
+            }
+            catch (e) {
+                err = e;
+            }
+        }
+    }
+    if (!ver || !data)
+        throw err;
+    let res = drawQRBest(ver, ecc, data, opts.mask);
+    res.assertDrawn();
+    const border = opts.border === undefined ? 2 : opts.border;
+    if (!Number.isSafeInteger(border))
+        throw new Error(`invalid border type=${typeof border}`);
+    res = res.border(border, false); // Add border
+    if (opts.scale !== undefined)
+        res = res.scale(opts.scale); // Scale image
+    if (output === 'raw')
+        return res.data;
+    else if (output === 'ascii')
+        return res.toASCII();
+    else if (output === 'svg')
+        return res.toSVG();
+    else if (output === 'gif')
+        return res.toGIF();
+    else if (output === 'term')
+        return res.toTerm();
+    else
+        throw new Error(`Unknown output: ${output}`);
+}
+exports.default = encodeQR;
+exports.utils = {
+    best,
+    bin,
+    drawTemplate,
+    fillArr,
+    info,
+    interleave,
+    validateVersion,
+    zigzag,
+};
+// Unsafe API utils, exported only for tests
+exports._tests = {
+    Bitmap,
+    info,
+    detectType,
+    encode,
+    drawQR,
+    penalty,
+    PATTERNS,
+};
+// Type tests
+// const o1 = qr('test', 'ascii');
+// const o2 = qr('test', 'raw');
+// const o3 = qr('test', 'gif');
+// const o4 = qr('test', 'svg');
+// const o5 = qr('test', 'term');
+  global.QrEncode = encodeQR;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { QrEncode: encodeQR };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const storageKey = 'totp-lab.language';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
+const RELEASE_LABEL = RELEASE + ' · Beta';
+
+let toastTimer = 0;
+function showToast(message, durationMs = 1800) {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toast.textContent = String(message ?? '');
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }, durationMs);
+}
+
+// Language setup (template convention: only language preference is stored locally)
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(storageKey)); } catch {}
+
+el('version').textContent = RELEASE_LABEL;
+const activeVersionEl = el('activeVersion');
+if (activeVersionEl) activeVersionEl.textContent = RELEASE_LABEL;
+
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function t(key, vars) {
+  const dict = messages[currentLang()] || messages.en;
+  let str = dict[key] ?? messages.en[key] ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) str = str.replaceAll('{' + k + '}', String(v));
+  }
+  return str;
+}
+
+// Ephemeral in-memory state (never written to browser storage, URL, or analytics)
+const state = {
+  secretBase32: '',
+  secretBytes: null,
+  issuer: '',
+  account: '',
+  algorithm: 'SHA-1',
+  digits: 6,
+  period: 30,
+  offsetSeconds: 0,
+  kind: '', // 'secret' | 'uri' | 'test' | 'vector' | ''
+  currentCode: '',
+  nextCode: '',
+  secretVisible: false,
+  qrOpen: false,
+  statusKey: 'readyHint',
+  statusTone: '', // '' | 'ok' | 'error'
+  statusVars: null
+};
+
+// Exposed for site.js so manual installed-mode update won't reload over an active secret.
+function hasActiveSecret() {
+  return Boolean(state.secretBytes && state.secretBytes.length);
+}
+
+let renderSeq = 0;
+let tickInterval = 0;
+let lastCounterKey = '';
+
+function syncTitleAndLabels() {
+  const code = currentLang();
+  const dict = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = dict.appTitle;
+  el('appTitle').textContent = dict.appTitle;
+  language.options[0].textContent = dict.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', dict[id]);
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (key === 'showQr') node.textContent = state.qrOpen ? t('hideQr') : t('showQr');
+    else node.textContent = t(key);
+  }
+  el('toggleSecret').setAttribute('aria-label', state.secretVisible ? t('hideSecret') : t('showSecret'));
+  el('toggleSecret').setAttribute('aria-pressed', String(state.secretVisible));
+  updateStatusLine();
+  updateLabelDisplay();
+  updateSpecBadges();
+  const fb = el('feedback');
+  if (fb) {
+    const params = new URLSearchParams({ app: 'totp-lab', v: RELEASE, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem(storageKey, choice);
+    else localStorage.removeItem(storageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  syncTitleAndLabels();
+};
+window.addEventListener('languagechange', () => { if (!choice) syncTitleAndLabels(); });
+el('help').onclick = () => dialog.showModal();
+
+function updateStatusLine() {
+  const node = el('inputStatus');
+  if (!node) return;
+  node.textContent = t(state.statusKey, state.statusVars);
+  node.className = 'input-status' + (state.statusTone ? ' is-' + state.statusTone : '');
+}
+
+function setStatus(key, tone = '', vars = null) {
+  state.statusKey = key;
+  state.statusTone = tone;
+  state.statusVars = vars;
+  updateStatusLine();
+}
+
+function updateLabelDisplay() {
+  const labelNode = el('labelDisplay');
+  if (!hasActiveSecret()) {
+    labelNode.textContent = t('emptyLabel');
+  } else {
+    const parts = [state.issuer, state.account].filter(Boolean);
+    labelNode.textContent = parts.length ? parts.join(' · ') : t('kindSecret');
+  }
+  const pill = el('secretKind');
+  if (state.kind) {
+    const keyMap = {
+      secret: 'kindSecret',
+      uri: 'kindUri',
+      test: 'kindTest',
+      vector: 'kindVector'
+    };
+    pill.textContent = t(keyMap[state.kind] || 'kindSecret');
+    pill.hidden = false;
+  } else {
+    pill.hidden = true;
+  }
+}
+
+function updateSpecBadges() {
+  const text = state.algorithm + ' · ' + state.digits + 'd · ' + state.period + 's' +
+    (state.offsetSeconds ? ' (' + (state.offsetSeconds > 0 ? '+' : '') + state.offsetSeconds + 's)' : '');
+  el('specBadge').textContent = text;
+  el('paramsSummary').textContent = text;
+}
+
+function setControlsEnabled(active) {
+  el('copyCode').disabled = !active;
+  el('toggleQr').disabled = !active;
+  el('burnBtn').disabled = !active;
+  el('copySecretBtn').disabled = !active;
+  el('copyUriBtn').disabled = !active;
+}
+
+function setSecretVisibility(visible) {
+  state.secretVisible = Boolean(visible);
+  el('secretInput').type = state.secretVisible ? 'text' : 'password';
+  el('eyeOpenIcon').hidden = state.secretVisible;
+  el('eyeOffIcon').hidden = !state.secretVisible;
+  el('toggleSecret').setAttribute('aria-label', state.secretVisible ? t('hideSecret') : t('showSecret'));
+  el('toggleSecret').setAttribute('aria-pressed', String(state.secretVisible));
+}
+
+function currentOtpUri() {
+  if (!state.secretBase32) return '';
+  return TotpLab.buildOtpAuthUri({
+    secret: state.secretBase32,
+    issuer: state.issuer || 'OfflineLab',
+    account: state.account || 'demo@local',
+    algorithm: state.algorithm,
+    digits: state.digits,
+    period: state.period
+  });
+}
+
+// Render crisp offline QR Code using pure DOM SVG path (zero innerHTML, zero network).
+function renderQr() {
+  const panel = el('qrPanel');
+  const wrap = el('qrCanvasWrap');
+  const toggleBtn = el('toggleQr');
+  const span = toggleBtn.querySelector('[data-text="showQr"]');
+  if (span) span.textContent = state.qrOpen ? t('hideQr') : t('showQr');
+  toggleBtn.setAttribute('aria-expanded', String(state.qrOpen && hasActiveSecret()));
+
+  if (!state.qrOpen || !hasActiveSecret()) {
+    panel.hidden = true;
+    wrap.replaceChildren();
+    el('qrSecretPreview').textContent = '';
+    return;
+  }
+  const uri = currentOtpUri();
+  const matrix = QrEncode(uri, 'raw', { ecc: 'medium', border: 4 });
+  const size = matrix.length;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+  svg.setAttribute('aria-hidden', 'true');
+  const bg = document.createElementNS(ns, 'rect');
+  bg.setAttribute('width', String(size));
+  bg.setAttribute('height', String(size));
+  bg.setAttribute('fill', '#ffffff');
+  svg.appendChild(bg);
+
+  let d = '';
+  for (let y = 0; y < size; y++) {
+    const row = matrix[y];
+    for (let x = 0; x < size; x++) {
+      if (row[x]) d += 'M' + x + ' ' + y + 'h1v1h-1z';
+    }
+  }
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', '#1c241e');
+  svg.appendChild(path);
+
+  wrap.replaceChildren(svg);
+  el('qrSecretPreview').textContent = TotpLab.groupSecret(state.secretBase32);
+  panel.hidden = false;
+}
+
+function emptyPlaceholder() {
+  return state.digits === 8 ? '---- ----' : '--- ---';
+}
+
+function updateCountdownVisual(remaining, period, active) {
+  const wrap = el('countdownWrap');
+  const arc = el('countdownArc');
+  const txt = el('secondsLeft');
+  const codeEl = el('codeDisplay');
+  if (!active) {
+    arc.style.strokeDashoffset = '0';
+    txt.textContent = '--s';
+    wrap.classList.remove('is-expiring');
+    codeEl.classList.remove('is-expiring');
+    return;
+  }
+  const ratio = Math.max(0, Math.min(1, remaining / period));
+  arc.style.strokeDashoffset = String((1 - ratio) * RING_CIRCUMFERENCE);
+  txt.textContent = remaining + 's';
+  const expiring = remaining <= 5;
+  wrap.classList.toggle('is-expiring', expiring);
+  codeEl.classList.toggle('is-expiring', expiring);
+}
+
+async function refreshCode(forceCompute = false) {
+  if (!hasActiveSecret()) {
+    el('codeDisplay').textContent = emptyPlaceholder();
+    el('codeDisplay').classList.add('is-empty');
+    el('nextCode').textContent = emptyPlaceholder();
+    updateCountdownVisual(0, state.period, false);
+    return;
+  }
+  const nowSec = Math.floor(Date.now() / 1000) + state.offsetSeconds;
+  const counter = Math.floor(nowSec / state.period);
+  const remaining = state.period - (((nowSec % state.period) + state.period) % state.period);
+  const counterKey = [state.secretBase32, state.algorithm, state.digits, state.period, counter].join('|');
+
+  updateCountdownVisual(remaining, state.period, true);
+
+  if (!forceCompute && counterKey === lastCounterKey && state.currentCode) return;
+  lastCounterKey = counterKey;
+  const seq = ++renderSeq;
+  try {
+    const [cur, nxt] = await Promise.all([
+      TotpLab.computeTotpAtCounter(state.secretBytes, counter, state.algorithm, state.digits),
+      TotpLab.computeTotpAtCounter(state.secretBytes, counter + 1, state.algorithm, state.digits)
+    ]);
+    if (seq !== renderSeq) return;
+    state.currentCode = cur;
+    state.nextCode = nxt;
+    el('codeDisplay').textContent = TotpLab.formatOtpCode(cur);
+    el('codeDisplay').classList.remove('is-empty');
+    el('nextCode').textContent = TotpLab.formatOtpCode(nxt);
+  } catch (err) {
+    if (seq !== renderSeq) return;
+    state.currentCode = '';
+    state.nextCode = '';
+    el('codeDisplay').textContent = emptyPlaceholder();
+    el('codeDisplay').classList.add('is-empty');
+    el('nextCode').textContent = emptyPlaceholder();
+    if (err && err.code === 'crypto_unavailable') {
+      setStatus('statusCryptoUnavailable', 'error');
+    }
+  }
+}
+
+function clearSecretBytesOnly() {
+  if (state.secretBytes) {
+    TotpLab.zeroizeBytes(state.secretBytes);
+    state.secretBytes = null;
+  }
+  state.secretBase32 = '';
+  state.currentCode = '';
+  state.nextCode = '';
+  lastCounterKey = '';
+  renderSeq++;
+}
+
+function syncParamControls() {
+  el('algSelect').value = state.algorithm;
+  el('digitsSelect').value = String(state.digits);
+  el('periodInput').value = String(state.period);
+  el('offsetSelect').value = String(state.offsetSeconds);
+  el('issuerInput').value = state.issuer;
+  el('accountInput').value = state.account;
+  updateSpecBadges();
+}
+
+function mapErrorStatus(result) {
+  switch (result.code) {
+    case 'invalid_base32': return ['statusInvalidBase32', { ch: result.badChar }];
+    case 'too_short': return ['statusTooShort', null];
+    case 'unsupported_hotp': return ['statusUnsupportedHotp', null];
+    case 'invalid_uri': return ['statusInvalidUri', null];
+    case 'unsupported_alg': return ['statusUnsupportedAlg', { detail: result.detail }];
+    case 'unsupported_digits': return ['statusUnsupportedDigits', { detail: result.detail }];
+    case 'invalid_period': return ['statusInvalidPeriod', null];
+    default: return ['readyHint', null];
+  }
+}
+
+function applyRawInput(raw, kindOverride = '') {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) {
+    clearSecretBytesOnly();
+    state.kind = '';
+    setControlsEnabled(false);
+    updateLabelDisplay();
+    state.qrOpen = false;
+    renderQr();
+    setStatus('readyHint', '');
+    refreshCode(true);
+    return;
+  }
+  const parsed = TotpLab.parseOtpInput(trimmed);
+  if (!parsed.ok) {
+    clearSecretBytesOnly();
+    state.kind = '';
+    setControlsEnabled(false);
+    updateLabelDisplay();
+    renderQr();
+    const [msgKey, vars] = mapErrorStatus(parsed);
+    setStatus(msgKey, 'error', vars);
+    refreshCode(true);
+    return;
+  }
+  if (state.secretBytes) TotpLab.zeroizeBytes(state.secretBytes);
+  state.secretBytes = parsed.bytes;
+  state.secretBase32 = parsed.secret;
+  if (parsed.source === 'uri') {
+    state.algorithm = parsed.algorithm;
+    state.digits = parsed.digits;
+    state.period = parsed.period;
+    state.issuer = parsed.issuer;
+    state.account = parsed.account;
+    syncParamControls();
+    state.kind = kindOverride || 'uri';
+    setStatus('statusUriLoaded', 'ok');
+  } else {
+    state.kind = kindOverride || 'secret';
+    setStatus(kindOverride === 'test' ? 'statusGenerated' :
+      kindOverride === 'vector' ? 'statusVectorLoaded' : 'statusSecretLoaded',
+      'ok',
+      kindOverride === 'vector' ? { alg: state.algorithm } : null);
+  }
+  setControlsEnabled(true);
+  updateLabelDisplay();
+  updateSpecBadges();
+  refreshCode(true);
+  if (state.qrOpen) renderQr();
+}
+
+function burnAll() {
+  clearSecretBytesOnly();
+  state.issuer = '';
+  state.account = '';
+  state.kind = '';
+  state.qrOpen = false;
+  state.offsetSeconds = 0;
+  el('secretInput').value = '';
+  el('issuerInput').value = '';
+  el('accountInput').value = '';
+  el('offsetSelect').value = '0';
+  setSecretVisibility(false);
+  setControlsEnabled(false);
+  updateLabelDisplay();
+  updateSpecBadges();
+  renderQr();
+  setStatus('statusBurned', '');
+  refreshCode(true);
+  showToast(t('toastBurned'));
+}
+
+async function copyTextWithFallback(text, okKey) {
+  if (!text) return;
+  let copied = false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch { /* fallback below */ }
+  if (!copied) {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      copied = document.execCommand('copy');
+      area.remove();
+    } catch { copied = false; }
+  }
+  showToast(t(copied ? okKey : 'toastCopyFailed'));
+}
+
+// Event bindings
+el('secretInput').addEventListener('input', event => {
+  applyRawInput(event.target.value);
+});
+
+el('toggleSecret').addEventListener('click', () => {
+  setSecretVisibility(!state.secretVisible);
+});
+
+el('generateBtn').addEventListener('click', () => {
+  const randomBytes = TotpLab.generateSecretBytes(state.algorithm);
+  const b32 = TotpLab.encodeBase32(randomBytes);
+  TotpLab.zeroizeBytes(randomBytes);
+  if (!state.issuer) state.issuer = 'OfflineLab';
+  if (!state.account) state.account = 'test@local';
+  syncParamControls();
+  el('secretInput').value = b32;
+  setSecretVisibility(true);
+  state.qrOpen = true;
+  applyRawInput(b32, 'test');
+  renderQr();
+  showToast(t('toastGenerated'));
+});
+
+el('pasteBtn').addEventListener('click', async () => {
+  try {
+    if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+      throw Error('Clipboard read unavailable');
+    }
+    const text = await navigator.clipboard.readText();
+    if (!text || !text.trim()) {
+      showToast(t('toastPasteEmpty'));
+      return;
+    }
+    el('secretInput').value = text.trim();
+    applyRawInput(text.trim());
+  } catch {
+    el('secretInput').focus();
+    showToast(t('toastPasteHint'));
+  }
+});
+
+el('copyCode').addEventListener('click', () => {
+  if (!state.currentCode) return;
+  copyTextWithFallback(state.currentCode, 'toastCodeCopied');
+});
+
+el('toggleQr').addEventListener('click', () => {
+  if (!hasActiveSecret()) return;
+  state.qrOpen = !state.qrOpen;
+  renderQr();
+});
+
+el('burnBtn').addEventListener('click', burnAll);
+
+el('copySecretBtn').addEventListener('click', () => {
+  if (!state.secretBase32) return;
+  copyTextWithFallback(state.secretBase32, 'toastSecretCopied');
+});
+
+el('copyUriBtn').addEventListener('click', () => {
+  const uri = currentOtpUri();
+  if (!uri) return;
+  copyTextWithFallback(uri, 'toastUriCopied');
+});
+
+el('algSelect').addEventListener('change', event => {
+  state.algorithm = TotpLab.normalizeAlgorithm(event.target.value) || 'SHA-1';
+  updateSpecBadges();
+  refreshCode(true);
+  if (state.qrOpen) renderQr();
+});
+
+el('digitsSelect').addEventListener('change', event => {
+  state.digits = Number(event.target.value) === 8 ? 8 : 6;
+  updateSpecBadges();
+  refreshCode(true);
+  if (state.qrOpen) renderQr();
+});
+
+el('periodInput').addEventListener('change', event => {
+  const val = Number(event.target.value);
+  if (!Number.isInteger(val) || val < 10 || val > 300) {
+    event.target.value = String(state.period);
+    setStatus('statusInvalidPeriod', 'error');
+    return;
+  }
+  state.period = val;
+  updateSpecBadges();
+  if (hasActiveSecret()) setStatus(state.kind === 'uri' ? 'statusUriLoaded' : 'statusSecretLoaded', 'ok');
+  refreshCode(true);
+  if (state.qrOpen) renderQr();
+});
+
+el('offsetSelect').addEventListener('change', event => {
+  const val = Number(event.target.value);
+  state.offsetSeconds = Number.isFinite(val) ? val : 0;
+  updateSpecBadges();
+  refreshCode(true);
+});
+
+el('issuerInput').addEventListener('input', event => {
+  state.issuer = event.target.value.trim();
+  updateLabelDisplay();
+  if (state.qrOpen) renderQr();
+});
+
+el('accountInput').addEventListener('input', event => {
+  state.account = event.target.value.trim();
+  updateLabelDisplay();
+  if (state.qrOpen) renderQr();
+});
+
+el('loadVectorBtn').addEventListener('click', () => {
+  const vectorSecret = TotpLab.getRfcVectorSecret(state.algorithm);
+  state.issuer = 'RFC6238';
+  state.account = state.algorithm.toLowerCase() + '@vector';
+  state.digits = 8;
+  state.period = 30;
+  state.offsetSeconds = 0;
+  syncParamControls();
+  el('secretInput').value = vectorSecret;
+  setSecretVisibility(true);
+  applyRawInput(vectorSecret, 'vector');
+  if (state.qrOpen) renderQr();
+});
+
+// R053: share lives inside Help (?) and NEVER includes secrets or query params.
+el('shareApp').addEventListener('click', async () => {
+  const shareUrl = location.protocol === 'file:'
+    ? 'https://peterkuo.github.io/totp-lab/'
+    : location.origin + location.pathname;
+  const shareData = { title: t('appTitle'), text: t('shareText'), url: shareUrl };
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  await copyTextWithFallback(shareUrl, 'toastShared');
+});
+
+// Lifecycle-managed ticking interval (paused while tab is hidden, resyncs immediately on return)
+function startClock() {
+  if (tickInterval) return;
+  tickInterval = setInterval(() => {
+    if (hasActiveSecret()) refreshCode(false);
+  }, 250);
+}
+function stopClock() {
+  if (!tickInterval) return;
+  clearInterval(tickInterval);
+  tickInterval = 0;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    stopClock();
+  } else {
+    refreshCode(false);
+    startClock();
+  }
+});
+window.addEventListener('pagehide', stopClock);
+
+// Init
+syncTitleAndLabels();
+setControlsEnabled(false);
+refreshCode(true);
+startClock();
+</script>
+</body>
+</html>
